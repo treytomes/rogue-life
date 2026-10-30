@@ -144,26 +144,36 @@ explain why it changed.
 - [ ] Decide which organism traits are fixed and which vary or inherit, and define
   how traits affect survival and reproduction before adding learning or neural
   behavior.
-- [ ] Add explicit handling for extinction, overcrowding, and failed offspring
-  placement so population outcomes are measurable rather than accidental.
+- [x] Handle failed offspring placement explicitly: a birth with no floor space
+  defers one simulated day and is counted, and a pregnancy whose mother dies is
+  recorded as a loss.
+- [ ] Add explicit handling for extinction and overcrowding so population
+  outcomes are measurable rather than accidental.
 
 ## Phase 4: Build an experiment harness
 
-- [ ] Add automated simulation-level tests, independent of Avalonia, for rule
-  invariants, edge neighborhoods, movement, lifecycle transitions, and seeded
-  replay. Keep GUI rendering out of these checks.
-- [ ] Create small deterministic scenarios (for example, isolated algae patch,
-  water beside dry floor, organism beside food, and blocked corridor) with
-  expected state transitions.
+- [x] Add an automated simulation-level test project, independent of Avalonia,
+  covering version 2 reproduction, mate attraction, and birth placement. The
+  xUnit project in `src/RogueLife.Tests` runs with `dotnet test RogueLife.sln`.
+- [ ] Extend the automated tests past reproduction to cell-rule invariants, edge
+  neighborhoods, movement, lifecycle transitions, and seeded replay.
+- [x] Create small deterministic scenarios for reproduction: a single floor cell,
+  a world with no floor to defer placement, and fixed random streams.
+- [ ] Add deterministic scenarios for isolated algae patches, water beside dry
+  floor, organism beside food, and blocked corridors, with expected transitions.
+- [x] Extend the headless runner to accept a tick count, seed, and generator and
+  to emit a machine-readable JSON result with a state hash.
+- [ ] Add scenario selection and explicit model-parameter overrides to the
+  harness.
 - [ ] Add configurable experiment parameters and world dimensions; remove
   hard-coded 256-wide placement ranges from generators.
-- [ ] Extend the basic headless runner to accept scenarios, model version,
-  parameters, and tick count, then emit a machine-readable result.
-- [ ] Record time-series metrics: algae biomass and occupied cells, temperature
-  and humidity distributions, organism counts by age/state, births, deaths,
-  resource intake, and extinction time.
-- [ ] Add optional periodic snapshots and a compact run manifest containing code
-  revision, model version, seed, parameters, tick count, and output hashes.
+- [x] Record time-series metrics with `--metrics-path`: algae biomass, organism
+  counts by age and sex, pregnant females, average hunger and thirst, and
+  cumulative reproduction events.
+- [ ] Extend the metrics with occupied algae cells, temperature and humidity
+  distributions, deaths by cause, resource intake, and extinction time.
+- [ ] Add periodic saved-state snapshots and include the code revision and full
+  parameter values in the run manifest.
 - [ ] Compare repeated runs and parameter sweeps with summary statistics; clearly
   distinguish deterministic replay from intentionally stochastic ensembles.
 
@@ -192,6 +202,20 @@ explain why it changed.
   reproduction rules; see `MODEL_SPEC.md`.
 - [ ] UI cadence currently advances world time by one minute per timer tick;
   experiments need an explicit, independently controlled tick duration.
+- [ ] The age-based conception curve is calibrated against
+  `ReproductionRules.MaximumLifespanDays = 24`, but an Oink lives
+  `MaturityAge * 4` = 12 days, so the 90% peak at age 14.4 days is unreachable
+  and the curve's decline branch never runs. Measured conception rates were 35%
+  and 39% in 30-day runs. Align the curve with the real lifespan before judging
+  population stability.
+- [ ] The founding cohort is generated at age zero, so the entire starting
+  population reaches the age-12 mortality wall together and produces a
+  synchronized crash. Consider staggered initial ages.
+- [ ] Two fixed seeds (1 and 2) over 30 days: mate attraction removed the
+  zero-birth extinction (65 and 37 births, against none before), but both
+  populations peaked mid-run and were still declining at day 30. Long-horizon
+  stability is unresolved, and the world may also impose a carrying capacity
+  through algae depletion.
 
 
 

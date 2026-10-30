@@ -14,6 +14,9 @@ internal sealed record EntityStateSnapshot(
     float Hunger,
     float Thirst,
     bool IsDead,
+    bool IsAdult,
+    Gender Gender,
+    bool IsReproductionReady,
     TimeSpan Age,
     float RangeOfSight,
     float RangeOfSmell);
@@ -22,7 +25,7 @@ internal sealed class EntityDecisionSnapshot
 {
     private readonly Dictionary<long, EntityStateSnapshot> _entitiesById;
 
-    public EntityDecisionSnapshot(WorldCellStateSnapshot cells, IEnumerable<Entity> entities)
+    public EntityDecisionSnapshot(WorldCellStateSnapshot cells, IEnumerable<Entity> entities, long worldTimeTicks)
     {
         Cells = cells;
         Entities = entities
@@ -34,6 +37,9 @@ internal sealed class EntityDecisionSnapshot
                 entity.Hunger,
                 entity.Thirst,
                 entity.IsDead,
+                entity.IsAdult,
+                entity.Gender,
+                entity.IsFemaleReproductionReady(worldTimeTicks),
                 entity.Age,
                 entity.RangeOfSight,
                 entity.RangeOfSmell))

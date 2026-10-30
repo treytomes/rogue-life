@@ -33,6 +33,7 @@ namespace RogueLife
             // TODO: Oxygen
             Behaviors.Add(BehaviorFactory.Thirst(this));
             Behaviors.Add(BehaviorFactory.Hunger(this));
+            Behaviors.Add(BehaviorFactory.MateAttraction(this));
             // TODO: Temperature; metabolism and speed increase with heat and decrease with cold.  Too much heat or cold affects health.
             // TODO: Wetness; much much do the oinks like to be wet?  Wetness should also affect how much heat transfer occurs.
             Behaviors.Add(BehaviorFactory.Separation(this));

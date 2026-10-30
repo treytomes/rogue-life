@@ -7,7 +7,9 @@ internal sealed record HarnessOptions(
     string? ConfigPath,
     string? LogLevel,
     bool VerifyReplay,
-    bool VerifySaveLoad);
+    bool VerifySaveLoad,
+    string? MetricsPath,
+    int? MetricsIntervalTicks);
 
 internal enum SeedSource
 {
@@ -25,5 +27,7 @@ internal sealed record HarnessStartupSettings(
     string LogLevel,
     string? ConfigurationFile,
     bool VerifyReplay,
-    bool VerifySaveLoad);
+    bool VerifySaveLoad,
+    string? MetricsPath,
+    int MetricsIntervalTicks);
 

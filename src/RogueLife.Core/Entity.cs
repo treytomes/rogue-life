@@ -207,6 +207,12 @@ namespace RogueLife
         internal long ReproductionCooldownUntilWorldTimeTicks { get; set; }
         internal long LastMatingWorldDay { get; set; } = -1;
 
+        internal bool IsFemaleReproductionReady(long worldTimeTicks) =>
+            Gender == Gender.Female && !IsDead && IsAdult && !IsPregnant
+            && worldTimeTicks >= ReproductionCooldownUntilWorldTimeTicks
+            && Hunger <= ReproductionRules.MaximumNeed
+            && Thirst <= ReproductionRules.MaximumNeed;
+
         internal void RestoreSavedState(EntitySavedState state)
         {
             Id = state.Id;

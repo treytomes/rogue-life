@@ -13,7 +13,9 @@ rules remain marked inline and in `TODO.md`.
   a state-transition rule, update order, boundary rule, or random-choice
   semantics changes. The current behavior is documented as a legacy observation,
   not the version 1 reference model.
-- **Random seed:** not currently accepted or recorded by a run.
+- **Random seed:** accepted per run from the command line or configuration, generated
+  randomly when neither is supplied, and recorded with its source in the run
+  summary and saved state.
 - **Determinism:** required for a fixed rules version, seed, parameters, and
   tick count.
 - **State invariants:** **approved.** Algae, humidity, hunger, and thirst are
@@ -111,22 +113,30 @@ Record these values with every experiment result:
 - random seed and PRNG algorithm/version;
 - requested and completed tick counts, plus initial and final state hashes.
 
-This is the minimum proposed manifest. The headless-runner phase will define its
-machine-readable format and ensure every field can be reproduced or validated.
+This is the minimum proposed manifest. The headless runner's JSON summary
+currently records the rules version, generator, seed and seed source, requested
+and completed ticks, world time, cell and entity counts, algae biomass, final
+state hash, and optional replay/save-load verification results. Still open:
+recording the source revision and full parameter values, hashing the initial
+state, and emitting the saved-state format as part of the manifest.
 
 ## World and clocks as currently implemented
 
 - The active world is 256 by 256 cells. `CavernGenerator` is active; a spacious
   generator exists as an alternate.
 - `WorldSimulation.Tick()` advances `WorldTime` by one minute and
-  `AnimationTime` by 100 milliseconds. The Avalonia timer currently requests a
-  tick every 100 milliseconds while running. At that nominal pace the world
-  advances ten simulated minutes per wall-clock second; this is pacing, not the
-  model's time step.
-- A tick currently updates every cell, then every entity. Both passes use
-  `Parallel.ForEach`; this is not yet deterministic or synchronous in practice.
-- `TickCount` starts at zero and increments once per call. There is no persisted
-  state or rules version.
+  `AnimationTime` by 100 milliseconds. The Avalonia timer requests a tick every
+  `Runtime:TickIntervalMilliseconds` (100 ms by default), so at the default pace
+  the world advances ten simulated minutes per wall-clock second; this is
+  pacing, not the model's time step.
+- A tick captures one cell snapshot, calculates every next cell state from it in
+  parallel, commits the next state together, then lets every entity decide from
+  one shared snapshot before resolving intents sequentially in rotating
+  stable-ID order. Given a fixed seed the result is reproducible; the harness
+  proves it with a replay hash check and a save/load continuation check.
+- `TickCount` starts at zero and increments once per call. Saved state carries
+  `WorldSettings.RulesVersion` (currently 2), and a save whose version does not
+  match the running build is rejected rather than continued.
 
 ## Agreed tick schedule
 
@@ -320,8 +330,13 @@ partially updated heat or humidity during the same tick.
   days. Metabolism is 0.0001 per tick, hunger multiplier 5, and thirst
   multiplier 1. Their perception radius is 18, with sight factor 0.3 and smell
   factor 0.5.
-- Behavior order is old-age death, thirst, hunger, separation, alignment,
-  wandering, cohesion. The first behavior returning true stops evaluation.
+- Behavior order is old-age death, thirst, hunger, mate attraction, separation,
+  alignment, wandering, cohesion. Mate attraction applies only to mature males
+  passing the reproduction need gate; they steer toward the nearest living,
+  mature female who is not pregnant or in cooldown and passes the same need gate.
+  It uses the shared decision snapshot, breaks equal-distance target ties by
+  stable ID, and is evaluated after hunger and thirst so resource-seeking keeps
+  priority. The first behavior returning true stops evaluation.
 - Behavior priority is first-wins in that listed order; lower-priority rules
   are not evaluated after one acts. If every behavior declines, the organism is
   idle for decision display: `ActiveBehavior` is cleared, but its direction is
@@ -360,16 +375,17 @@ partially updated heat or humidity during the same tick.
   mortality behavior on the following tick.
 - Hunger and thirst do not directly cause death in v1; old age is the only
   mortality rule.
-- Reproduction code exists but is not attached to Oinks and currently returns
-  before its gestation logic. **Version 1 has no births;** reproduction is
-  deferred to a later rules version.
+- **Version 1 has no births.** The active implementation is version 2 and does
+  attach reproduction to Oinks, following the contract in the version 2 section
+  below; the headless harness runs version 2.
 - Cohesion uses the circular sight-range snapshot, including the organism
   itself, to calculate the arithmetic mean position. If the center differs
   from the organism's position, it blends its current direction equally with
   the normalized direction toward that center, then normalizes the result. If
   the center is coincident or the blend cancels to zero, it does not act.
   Because cohesion follows wandering in the first-wins behavior list, it acts
-  only when all earlier behaviors, including wandering, decline.
+  only when all earlier behaviors, including wandering, decline. Mate attraction
+  precedes separation and flocking, but follows thirst and hunger.
 - Organisms may overlap. A coincident organism has no defined separation
   direction, so separation skips that neighbor and checks the remaining
   neighbors. If all neighbors coincide, separation declines. Flocking,
@@ -526,6 +542,13 @@ Version 1 remains birth-free. The rules below define active version 2 behavior.
   entities in ID order so births survive load.
 - **Version boundary:** this implementation uses rules version 2. A v2-only
   build rejects v1 saves; it never continues them silently under v2 behavior.
+
+**Mate attraction (behavior, not a reproduction rule):** a mature male passing
+the need gate steers toward the nearest living, mature female who is not
+pregnant, out of cooldown, and passing the same need gate; equal distances
+break by stable ID. It changes where males are when females make their daily
+attempt, but it does not alter eligibility, pairing, density, or probability
+rules.
 
 The probability curve, density rule, eligibility, timing, pairing, placement,
 event counters, and save/load fields above are part of the immutable version 2

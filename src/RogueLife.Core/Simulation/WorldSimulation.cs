@@ -226,7 +226,7 @@ namespace RogueLife
             Cells.Commit(nextCellStates);
             Entity[] entitiesAtTickStart = Entities.ToArray();
             Entity[] priorityOrder = Entities.InPriorityOrder(TickCount - 1).ToArray();
-            var entitySnapshot = new EntityDecisionSnapshot(Cells.CaptureSnapshot(), Entities);
+            var entitySnapshot = new EntityDecisionSnapshot(Cells.CaptureSnapshot(), Entities, WorldTime.Ticks);
             EntityIntent[] intents = new EntityIntent[priorityOrder.Length];
             for (int index = 0; index < priorityOrder.Length; index++)
             {
@@ -245,7 +245,7 @@ namespace RogueLife
             LastTickDuration = Stopwatch.GetElapsedTime(start);
         }
 
-        private void ResolveReproduction(Entity[] entitiesAtTickStart)
+        internal void ResolveReproduction(Entity[] entitiesAtTickStart)
         {
             long currentWorldDay = WorldTime.Ticks / ReproductionRules.Day.Ticks;
             OinkEntity[] oinks = entitiesAtTickStart.OfType<OinkEntity>().ToArray();

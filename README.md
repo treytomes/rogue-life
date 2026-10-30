@@ -43,13 +43,15 @@ The cells are affected by temperature and humidity.  Too hot and they burn, too 
 * Oinks feed on algae.
 * They get hungry fast, and thirsty a bit slower.
 * They will move in flocks following the Boids algorithm.
-* They die.  Lifespan is 12 days, then each day the dice is rolled to see if that will be the day they die.  The dice is more weighted with each passing day.
+* They die.  Lifespan is 12 days, then each day the dice is rolled to see if that will be the day they die.  The dice is more weighted with each passing day, reaching certainty by day 24.
 * They drop useless corpses when they die.
-* They grow up, at 1/4 of their life span.
-* There are boy oinks and girl oinks.  We'll get back to that later.
+* They grow up, at 1/4 of their life span (3 days).
+* There are boy oinks and girl oinks.  Mature Oinks reproduce under rules version 2: a female attempts once per simulated day, needs must be at or below 50%, and an eligible male must be within 2 cells.  Conception probability follows an age curve and is reduced by crowding; gestation and the post-birth cooldown are 3 days each.
+* Mature, eligible males seek mates: mate attraction steers them toward the nearest living, mature female who is not pregnant and out of cooldown, so it takes priority over flocking but not over thirst or hunger.
+* Hunger and thirst drive behavior only; old age is the sole cause of death.  Long-run population size is therefore set by births against the 12-day lifespan rather than by starvation.
 
 #### TODO
-* Reproductive urge, temperature sensitivity, wetness sensitivity, sense of smell (partially implemented).
+* Temperature sensitivity, wetness sensitivity, sense of smell (partially implemented).
 
 #### Sense of smell?
 
@@ -60,9 +62,70 @@ We can see far into the distance, but not around corners.  We can smell around c
 * I like the idea of making an Ant lifeform.  It would give me a chance to explore pheromone trails.  Ants are purely herbivores, while oinks are omnivores, so
   the oinks can feast on algae and ants.  It would also mean building in some type of conflict management between species.
 
+## Headless population experiments
+
+Run the deterministic simulation harness with a fixed seed and record daily
+population metrics as JSON Lines:
+
+```sh
+dotnet run --project src/RogueLife.Harness -- --ticks 43200 --seed 1 --metrics-path logs/population-seed-1.jsonl
+```
+
+Each record includes total/living/dead Oinks, age and sex counts, pregnant
+females, average hunger/thirst, algae biomass, and cumulative reproduction
+counters. The file includes an initial snapshot and a final snapshot; use
+`--metrics-interval-ticks` to change the sampling interval (default 1440 ticks,
+one simulated day). The harness tick duration is one simulated minute.
+
+A 30-day run is 43,200 ticks and takes hours of wall-clock time, so start with a
+short run while iterating and reserve full experiments for parameters you intend
+to judge.
+
+Harness options:
+
+| Option | Purpose |
+| --- | --- |
+| `--ticks`, `-t` | Ticks to run; overrides `Harness:Ticks`. |
+| `--seed`, `-s` | Run seed; overrides `Simulation:Seed`, otherwise a random seed is generated and reported. |
+| `--generator`, `-g` | `cavern` (default) or `spacious`. |
+| `--metrics-path` | Write JSON Lines population metrics to this file. |
+| `--metrics-interval-ticks` | Sampling interval, default 1440 (one simulated day). |
+| `--verify-replay` | Rerun the same seeded scenario and fail unless the state hash matches. |
+| `--verify-save-load` | Save a mid-run checkpoint, reload it, and fail unless the continuation matches. |
+| `--config`, `-c` | Use a different `appsettings.yaml`. |
+| `--log-level` | Override the Serilog minimum level. |
+
+The harness prints a JSON run summary to stdout (seed, seed source, ticks,
+counts, algae biomass, state hash, and any verification results) and logs to
+stderr plus the rolling file under `logs/`. Metrics and log output are local
+artifacts and are not committed.
+
+### Observed baseline behavior
+
+Two fixed seeds (1 and 2) have been run for 30 simulated days. Before mate
+attraction existed, both populations went extinct around day 20 with zero
+births because ready females never had a male within the 2-cell mating radius.
+With mate attraction both runs produced offspring (65 and 37 births), peaked
+mid-run, and were still declining at day 30 (39 and 19 Oinks). The population
+is not yet stable, and the next limiting factor appears to be the age-based
+conception curve, which is calibrated against a 24-day lifespan while Oinks die
+from age 12 days onward.
+
+## Tests
+
+The model checks are xUnit tests in `src/RogueLife.Tests`:
+
+```sh
+dotnet test RogueLife.sln
+```
+
+They cover the version 2 reproductive cycle (conception gates, birth placement,
+deferred placement, pregnancy loss) and mate attraction, using small
+deterministic worlds and fixed random streams.
+
 ## Toolchain
 
-This project is written in C# on .NET 10.0, using Avalonia for the desktop UI and custom tile rendering.
+This project is written in C# on .NET 10.0, using Avalonia for the desktop UI and custom tile rendering. Tests use xUnit with `Microsoft.NET.Test.Sdk`.
 
 ## References
 

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using System.Linq;
 using System.Text.Json;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace RogueLife.Harness.Simulation;
 
@@ -20,10 +21,22 @@ internal sealed class SimulationRunner(
             settings.SeedSource,
             settings.Ticks);
 
+        using StreamWriter? metricsWriter = OpenMetricsWriter();
+        if (metricsWriter != null)
+        {
+            WriteMetrics(metricsWriter);
+        }
+
         for (int i = 0; i < settings.Ticks; i++)
         {
             simulation.Tick();
+            if (metricsWriter != null
+                && (simulation.TickCount % settings.MetricsIntervalTicks == 0 || i == settings.Ticks - 1))
+            {
+                WriteMetrics(metricsWriter);
+            }
         }
+        metricsWriter?.Flush();
 
         string stateHash = SimulationStateHasher.Compute(simulation, settings);
         bool? replayMatched = null;
@@ -85,6 +98,51 @@ internal sealed class SimulationRunner(
         Console.Out.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
         logger.LogInformation("Headless simulation completed after {Ticks} ticks", simulation.TickCount);
         return 0;
+    }
+
+    private StreamWriter? OpenMetricsWriter()
+    {
+        if (string.IsNullOrWhiteSpace(settings.MetricsPath))
+        {
+            return null;
+        }
+
+        string path = Path.GetFullPath(settings.MetricsPath);
+        string? directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        logger.LogInformation("Writing population metrics to {MetricsPath} every {MetricsIntervalTicks} ticks",
+            path, settings.MetricsIntervalTicks);
+        return new StreamWriter(path, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+    }
+
+    private void WriteMetrics(StreamWriter writer)
+    {
+        OinkEntity[] oinks = simulation.Entities.OfType<OinkEntity>().ToArray();
+        OinkEntity[] living = oinks.Where(oink => !oink.IsDead).ToArray();
+        double algaeBiomass = simulation.Cells.OfType<FloorWorldCell>().Sum(floor => (double)floor.AlgaeLevel);
+        PopulationMetrics metrics = new(
+            WorldSettings.RulesVersion,
+            settings.Generator,
+            settings.Seed,
+            simulation.TickCount,
+            (long)simulation.WorldTime.TotalMinutes,
+            oinks.Length,
+            living.Length,
+            oinks.Length - living.Length,
+            living.Count(oink => !oink.IsAdult),
+            living.Count(oink => oink.IsAdult),
+            living.Count(oink => oink.Gender == Gender.Female),
+            living.Count(oink => oink.Gender == Gender.Male),
+            living.Count(oink => oink.Gender == Gender.Female && oink.IsPregnant),
+            living.Length == 0 ? 0 : living.Average(oink => oink.Hunger),
+            living.Length == 0 ? 0 : living.Average(oink => oink.Thirst),
+            algaeBiomass,
+            simulation.ReproductionEvents);
+        writer.WriteLine(JsonSerializer.Serialize(metrics));
     }
 
     private RunSummary CreateSummary(string stateHash, bool? replayMatched, bool? saveLoadMatched)

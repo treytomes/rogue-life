@@ -1,10 +1,12 @@
 {
     "cSpell.words": [
+        "appsettings",
         "ARGB",
         "Avalonia",
         "axaml",
         "Lerp",
         "MVVM",
-        "seedable"
+        "seedable",
+        "Serilog"
     ]
 }

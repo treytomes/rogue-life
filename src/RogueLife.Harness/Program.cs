@@ -38,6 +38,14 @@ internal static class Program
         {
             Description = "Verify that a saved and restored checkpoint continues to the same final state.",
         };
+        Option<string?> metricsPathOption = new("--metrics-path")
+        {
+            Description = "Write periodic population metrics as JSON Lines to this file.",
+        };
+        Option<int?> metricsIntervalOption = new("--metrics-interval-ticks")
+        {
+            Description = "Ticks between metrics records. Defaults to one simulated day (1440 ticks).",
+        };
 
         RootCommand root = new("Headless RogueLife simulation runner.")
         {
@@ -48,6 +56,8 @@ internal static class Program
             logLevelOption,
             verifyReplayOption,
             verifySaveLoadOption,
+            metricsPathOption,
+            metricsIntervalOption,
         };
 
         root.SetAction(parseResult =>
@@ -59,7 +69,9 @@ internal static class Program
                 parseResult.GetValue(configOption),
                 parseResult.GetValue(logLevelOption),
                 parseResult.GetValue(verifyReplayOption),
-                parseResult.GetValue(verifySaveLoadOption));
+                parseResult.GetValue(verifySaveLoadOption),
+                parseResult.GetValue(metricsPathOption),
+                parseResult.GetValue(metricsIntervalOption));
 
             using IHost host = HarnessHostBuilder.Build(options);
             host.Start();

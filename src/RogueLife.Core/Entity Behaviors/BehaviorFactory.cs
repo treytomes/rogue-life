@@ -9,6 +9,11 @@ namespace RogueLife
             return new EntityWanderBehavior(entity);
         }
 
+        public static EntityBehavior MateAttraction(Entity entity)
+        {
+            return new EntityMateAttractionBehavior(entity);
+        }
+
         public static EntityBehavior Separation(Entity entity)
         {
             return new EntitySeparationBehavior(entity);

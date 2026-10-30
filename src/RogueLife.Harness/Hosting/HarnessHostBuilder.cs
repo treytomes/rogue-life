@@ -56,6 +56,13 @@ internal static class HarnessHostBuilder
     private static HarnessStartupSettings ResolveSettings(HarnessOptions options, IConfiguration configuration, string? configFile)
     {
         int ticks = options.Ticks ?? ParseInt(configuration["Harness:Ticks"], defaultValue: 1, "Harness:Ticks");
+        int metricsIntervalTicks = options.MetricsIntervalTicks
+            ?? ParseInt(configuration["Harness:MetricsIntervalTicks"], defaultValue: 1440, "Harness:MetricsIntervalTicks");
+        if (metricsIntervalTicks < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), metricsIntervalTicks, "Metrics interval must be at least one tick.");
+        }
+
         if (ticks < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(options), ticks, "Ticks cannot be negative.");
@@ -88,7 +95,7 @@ internal static class HarnessHostBuilder
 
         string logLevel = options.LogLevel ?? configuration["Serilog:MinimumLevel"] ?? "Information";
         return new HarnessStartupSettings(ticks, seed, seedSource, generator, logLevel, configFile,
-            options.VerifyReplay, options.VerifySaveLoad);
+            options.VerifyReplay, options.VerifySaveLoad, options.MetricsPath, metricsIntervalTicks);
     }
 
     private static int ParseInt(string? value, int defaultValue, string key)
