@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="RogueLife.Tests" />
+    <InternalsVisibleTo Include="RogueLife.Harness" />
   </ItemGroup>
 
 </Project>

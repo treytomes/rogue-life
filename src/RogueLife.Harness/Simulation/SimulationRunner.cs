@@ -13,7 +13,15 @@ internal sealed class SimulationRunner(
     ILogger<SimulationRunner> logger)
 {
     private long? _extinctionTick;
+    private long? _extinctionWorldTimeMinutes;
     private readonly int _initialPopulation = simulation.Entities.Count();
+    private readonly HashSet<long> _observedDeaths = new();
+    private long _oldAgeDeaths;
+    private long _dehydrationDeaths;
+    private long _starvationDeaths;
+    private long _otherDeaths;
+    private double _cumulativeAlgaeIntake;
+    private double _cumulativeWaterIntake;
 
     public int Run()
     {
@@ -25,6 +33,7 @@ internal sealed class SimulationRunner(
             settings.Ticks);
 
         using StreamWriter? metricsWriter = OpenMetricsWriter();
+        CollectTickDiagnostics();
         RecordExtinctionIfNeeded();
         if (metricsWriter != null)
         {
@@ -34,6 +43,7 @@ internal sealed class SimulationRunner(
         for (int i = 0; i < settings.Ticks; i++)
         {
             simulation.Tick();
+            CollectTickDiagnostics();
             RecordExtinctionIfNeeded();
             if (metricsWriter != null
                 && (simulation.TickCount % settings.MetricsIntervalTicks == 0 || i == settings.Ticks - 1))
@@ -121,7 +131,9 @@ internal sealed class SimulationRunner(
         OinkEntity[] oinks = simulation.Entities.OfType<OinkEntity>().ToArray();
         OinkEntity[] living = oinks.Where(oink => !oink.IsDead).ToArray();
         (int overcrowdedOinks, int maximumLocalDensity) = GetDensityMetrics(living);
-        double algaeBiomass = simulation.Cells.OfType<FloorWorldCell>().Sum(floor => (double)floor.AlgaeLevel);
+        WorldCell[] cells = simulation.Cells.Where(cell => cell != null).ToArray();
+        FloorWorldCell[] floors = cells.OfType<FloorWorldCell>().ToArray();
+        double algaeBiomass = floors.Sum(floor => (double)floor.AlgaeLevel);
         PopulationMetrics metrics = new(
             WorldSettings.RulesVersion,
             settings.Generator,
@@ -142,11 +154,18 @@ internal sealed class SimulationRunner(
             living.Count(oink => oink.Gender == Gender.Male),
             living.Count(oink => oink.Gender == Gender.Female && oink.IsPregnant),
             _extinctionTick,
+            _extinctionWorldTimeMinutes,
             overcrowdedOinks,
             maximumLocalDensity,
+            floors.Count(floor => floor.AlgaeLevel > 0),
             living.Length == 0 ? 0 : living.Average(oink => oink.Hunger),
             living.Length == 0 ? 0 : living.Average(oink => oink.Thirst),
             algaeBiomass,
+            CreateDistribution(cells.Select(cell => cell.Temperature), new[] { 10.0, 20.0, 30.0, 40.0, 50.0 }),
+            CreateDistribution(cells.Select(cell => cell.Humidity), new[] { 0.2, 0.4, 0.6, 0.8, 1.0 }),
+            new DeathCauseMetrics(_oldAgeDeaths, _dehydrationDeaths, _starvationDeaths, _otherDeaths),
+            _cumulativeAlgaeIntake,
+            _cumulativeWaterIntake,
             simulation.ReproductionEvents);
         writer.WriteLine(JsonSerializer.Serialize(metrics));
     }
@@ -156,7 +175,53 @@ internal sealed class SimulationRunner(
         if (_extinctionTick is null && !simulation.Entities.OfType<OinkEntity>().Any(oink => !oink.IsDead))
         {
             _extinctionTick = simulation.TickCount;
+            _extinctionWorldTimeMinutes = (long)simulation.WorldTime.TotalMinutes;
         }
+    }
+
+    private void CollectTickDiagnostics()
+    {
+        foreach (Entity entity in simulation.Entities)
+        {
+            _cumulativeAlgaeIntake += entity.AlgaeIntakeThisTick;
+            _cumulativeWaterIntake += entity.WaterIntakeThisTick;
+            if (!entity.IsDead || !_observedDeaths.Add(entity.Id))
+            {
+                continue;
+            }
+
+            switch (entity.ActiveBehavior?.ToString())
+            {
+                case "Dead":
+                    _oldAgeDeaths++;
+                    break;
+                case "Dehydrated":
+                    _dehydrationDeaths++;
+                    break;
+                case "Starving":
+                    _starvationDeaths++;
+                    break;
+                default:
+                    _otherDeaths++;
+                    break;
+            }
+        }
+    }
+
+    private static MetricDistribution CreateDistribution(IEnumerable<float> source, double[] binUpperBounds)
+    {
+        float[] values = source.ToArray();
+        int[] bins = new int[binUpperBounds.Length];
+        foreach (float value in values)
+        {
+            int bin = Array.FindIndex(binUpperBounds, upperBound => value <= upperBound);
+            bins[bin < 0 ? bins.Length - 1 : bin]++;
+        }
+
+        return values.Length == 0
+            ? new MetricDistribution(0, 0, 0, binUpperBounds, bins)
+            : new MetricDistribution(values.Min(), values.Average(value => (double)value), values.Max(),
+                binUpperBounds, bins);
     }
 
     private static (int OvercrowdedOinks, int MaximumLocalDensity) GetDensityMetrics(OinkEntity[] living)
@@ -188,6 +253,7 @@ internal sealed class SimulationRunner(
     {
         int cellCount = 0;
         int floorCellCount = 0;
+        int occupiedAlgaeCells = 0;
         double algaeBiomass = 0;
         double totalTemperature = 0;
         double totalHumidity = 0;
@@ -206,6 +272,7 @@ internal sealed class SimulationRunner(
             {
                 floorCellCount++;
                 algaeBiomass += floor.AlgaeLevel;
+                if (floor.AlgaeLevel > 0) occupiedAlgaeCells++;
             }
         }
 
@@ -262,8 +329,17 @@ internal sealed class SimulationRunner(
             livingEntityCount,
             deadEntityCount,
             _extinctionTick,
+            _extinctionWorldTimeMinutes,
             overcrowdedOinks,
             maximumLocalDensity,
+            occupiedAlgaeCells,
+            CreateDistribution(simulation.Cells.Where(cell => cell != null).Select(cell => cell.Temperature),
+                new[] { 10.0, 20.0, 30.0, 40.0, 50.0 }),
+            CreateDistribution(simulation.Cells.Where(cell => cell != null).Select(cell => cell.Humidity),
+                new[] { 0.2, 0.4, 0.6, 0.8, 1.0 }),
+            new DeathCauseMetrics(_oldAgeDeaths, _dehydrationDeaths, _starvationDeaths, _otherDeaths),
+            _cumulativeAlgaeIntake,
+            _cumulativeWaterIntake,
             stateHash,
             replayMatched,
             saveLoadMatched,

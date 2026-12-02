@@ -587,6 +587,20 @@ density exceeds the preferred density of 8, and `maximumLocalOinkDensity` is
 the largest such local count. These are diagnostics only; density continues to
 reduce conception probability rather than imposing a hard population cutoff.
 
+Metrics also report occupied algae cells (floor cells with positive algae),
+cumulative algae and water intake, and deaths by old age, dehydration,
+starvation, or another cause. Intake counts the amount actually removed from
+algae or the amount that reduced thirst; it is accumulated between metric
+samples. Extinction is reported both as the first zero-population tick and its
+world-time minute.
+
+Temperature distributions report minimum, mean, and maximum plus histogram
+counts with upper bounds 10, 20, 30, 40, and 50°C. Humidity uses upper bounds
+0.2, 0.4, 0.6, 0.8, and 1.0. Each bin includes its upper bound and excludes
+the previous bin's upper bound, except that the first bin includes zero. Null
+cells are excluded from distributions; occupied cells with humidity zero are
+included.
+
 **Mate attraction (behavior, not a reproduction rule):** a mature male passing
 the need gate steers toward the nearest living, mature female who is not
 pregnant, out of cooldown, and passing the same need gate; equal distances

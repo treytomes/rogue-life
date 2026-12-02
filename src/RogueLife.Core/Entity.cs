@@ -199,6 +199,9 @@ namespace RogueLife
         /// <summary>Gets or sets the IsDead value.</summary>
         public bool IsDead { get; set; } = false;
 
+        internal float AlgaeIntakeThisTick { get; private set; }
+        internal float WaterIntakeThisTick { get; private set; }
+
         /// <summary>Gets whether this entity currently carries a pregnancy.</summary>
         public bool IsPregnant => PregnancyDueWorldTimeTicks > 0;
 
@@ -334,6 +337,8 @@ namespace RogueLife
 
         internal void Resolve(EntityIntent intent, IWorldState world, TimeSpan worldDelta)
         {
+            AlgaeIntakeThisTick = 0;
+            WaterIntakeThisTick = 0;
             if (IsDead)
             {
                 ActiveBehavior = null;
@@ -381,10 +386,13 @@ namespace RogueLife
                     float requestedAlgae = intent.ActionAmount / intent.ActionFactor;
                     float consumedAlgae = Math.Min(floor.AlgaeLevel, requestedAlgae);
                     floor.AlgaeLevel -= consumedAlgae;
+                    AlgaeIntakeThisTick = consumedAlgae;
                     Hunger = Math.Max(0, Hunger - consumedAlgae * intent.ActionFactor);
                     break;
                 case EntityAction.Drink when target is WaterSourceCell:
+                    float thirstBeforeDrinking = Thirst;
                     Thirst = Math.Max(0, Thirst - intent.ActionAmount);
+                    WaterIntakeThisTick = thirstBeforeDrinking - Thirst;
                     break;
             }
         }

@@ -52,6 +52,26 @@ public sealed class DeterministicScenarioTests
 
         Assert.Equal(0, food.AlgaeLevel);
         Assert.Equal(0.4205f, oink.Hunger, 5);
+        Assert.Equal(0.4f, oink.AlgaeIntakeThisTick, 5);
+    }
+
+    [Fact]
+    public void OrganismRecordsWaterIntakeWithoutDepletingWaterCell()
+    {
+        WorldSimulation simulation = CreateSimulation(new WaterIntakeScenarioGenerator());
+        OinkEntity oink = Assert.IsType<OinkEntity>(Assert.Single(simulation.Entities));
+        WaterSourceCell water = Assert.IsType<WaterSourceCell>(simulation.Cells[20, 20]);
+        water.Humidity = 0.6f;
+        oink.Thirst = 0.5f;
+        oink.MovingDirection = Vector2.Zero;
+        oink.Random = new FixedRandom(0);
+        EntityDecisionSnapshot snapshot = new(simulation.Cells.CaptureSnapshot(), simulation.Entities, 0);
+
+        oink.Resolve(oink.Decide(snapshot), simulation, TimeSpan.FromMinutes(1));
+
+        Assert.Equal(0.1f, oink.WaterIntakeThisTick, 5);
+        Assert.Equal(0.4001f, oink.Thirst, 4);
+        Assert.Equal(0.6f, water.Humidity);
     }
 
     [Fact]
@@ -126,6 +146,20 @@ public sealed class DeterministicScenarioTests
                 Temperature = WorldSettings.IdealTemperature,
                 Humidity = 0.5f,
                 AlgaeLevel = 0.4f,
+            };
+        }
+
+        public override void PlaceEntities(IWorldState world) => PlaceOink(world, 20, 20);
+    }
+
+    private sealed class WaterIntakeScenarioGenerator : WorldGenerator
+    {
+        public override void BuildWorld(IWorldState world)
+        {
+            world.Cells[20, 20] = new WaterSourceCell(20, 20)
+            {
+                Temperature = WorldSettings.IdealTemperature,
+                Humidity = 0.6f,
             };
         }
 

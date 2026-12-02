@@ -183,8 +183,10 @@ explain why it changed.
 - [x] Record time-series metrics with `--metrics-path`: algae biomass, organism
   counts by age and sex, pregnant females, average hunger and thirst, and
   cumulative reproduction events.
-- [ ] Extend the metrics with occupied algae cells, temperature and humidity
-  distributions, deaths by cause, resource intake, and extinction time.
+- [x] Extend the metrics with occupied algae cells, temperature and humidity
+  distributions, deaths by cause, resource intake, and extinction time. Metrics
+  include histograms and summary statistics for cell distributions and track
+  cumulative intake and death cause across samples.
 - [ ] Add periodic saved-state snapshots and include the code revision and full
   parameter values in the run manifest.
 - [ ] Compare repeated runs and parameter sweeps with summary statistics; clearly
