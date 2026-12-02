@@ -1,6 +1,7 @@
 namespace RogueLife.Harness.Simulation;
 
 internal sealed record RunSummary(
+    string RunMode,
     int RulesVersion,
     string Generator,
     string Scenario,

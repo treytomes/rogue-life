@@ -148,10 +148,33 @@ internal static class HarnessHostBuilder
             snapshotDirectory = Path.GetFullPath(snapshotDirectory);
         }
 
+        string? ensembleSeedsSetting = options.EnsembleSeeds ?? configuration["Harness:EnsembleSeeds"];
+        ulong[]? ensembleSeeds = ParseSeedList(ensembleSeedsSetting);
+        string? populationSweepSetting = options.PopulationSweep ?? configuration["Harness:PopulationSweep"];
+        int[]? populationSweep = ParsePopulationList(populationSweepSetting);
+        if (populationSweep is not null && ensembleSeeds is null)
+        {
+            throw new FormatException("Harness:PopulationSweep requires Harness:EnsembleSeeds or --ensemble-seeds.");
+        }
+        if (ensembleSeeds is not null && options.Seed.HasValue)
+        {
+            throw new FormatException("Use either --seed or --ensemble-seeds, not both.");
+        }
+        if (populationSweep is not null && populationOverride.HasValue)
+        {
+            throw new FormatException("Use either --initial-population or --population-sweep, not both.");
+        }
+        if (ensembleSeeds is not null)
+        {
+            seed = ensembleSeeds[0];
+            seedSource = SeedSource.Ensemble;
+        }
+
         string logLevel = options.LogLevel ?? configuration["Serilog:MinimumLevel"] ?? "Information";
         return new HarnessStartupSettings(ticks, seed, seedSource, generator, logLevel, configFile,
             options.VerifyReplay, options.VerifySaveLoad, options.MetricsPath, metricsIntervalTicks,
-            scenario, initialPopulation, worldWidth, worldHeight, snapshotDirectory, snapshotIntervalTicks);
+            scenario, initialPopulation, worldWidth, worldHeight, snapshotDirectory, snapshotIntervalTicks,
+            ensembleSeeds, populationSweep);
     }
 
     internal static WorldGenerator CreateGenerator(HarnessStartupSettings settings) => settings.Generator switch
@@ -160,6 +183,35 @@ internal static class HarnessHostBuilder
         "spacious" => new SpaciousCavernGenerator(settings.InitialPopulation),
         _ => throw new InvalidOperationException($"Unsupported world generator '{settings.Generator}'."),
     };
+
+    private static ulong[]? ParseSeedList(string? setting)
+    {
+        if (string.IsNullOrWhiteSpace(setting)) return null;
+        ulong[] seeds = setting.Split(',').Select(value =>
+        {
+            if (!ulong.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong seed))
+                throw new FormatException("Ensemble seeds must be comma-separated unsigned integers.");
+            return seed;
+        }).ToArray();
+        if (seeds.Length < 2 || seeds.Distinct().Count() != seeds.Length)
+            throw new FormatException("An ensemble requires at least two distinct seeds.");
+        return seeds;
+    }
+
+    private static int[]? ParsePopulationList(string? setting)
+    {
+        if (string.IsNullOrWhiteSpace(setting)) return null;
+        int[] populations = setting.Split(',').Select(value =>
+        {
+            if (!int.TryParse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int population)
+                || population < 0 || population > 1_000_000)
+                throw new FormatException("Population sweep values must be integers from zero to one million.");
+            return population;
+        }).ToArray();
+        if (populations.Length < 2 || populations.Distinct().Count() != populations.Length)
+            throw new FormatException("A population sweep requires at least two distinct values.");
+        return populations;
+    }
 
     private static int ParseInt(string? value, int defaultValue, string key)
     {

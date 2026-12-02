@@ -26,6 +26,25 @@ internal sealed class SimulationRunner(
 
     public int Run()
     {
+        if (settings.EnsembleSeeds is { Length: > 0 })
+        {
+            if (settings.MetricsPath != null || settings.SnapshotDirectory != null)
+            {
+                throw new InvalidOperationException("Metrics and snapshots are not supported during ensemble runs.");
+            }
+
+            EnsembleRunSummary ensemble = RunEnsemble();
+            Console.Out.WriteLine(JsonSerializer.Serialize(ensemble, new JsonSerializerOptions { WriteIndented = true }));
+            return 0;
+        }
+
+        RunSummary summary = RunSingle();
+        Console.Out.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
+        return 0;
+    }
+
+    private RunSummary RunSingle()
+    {
         logger.LogInformation(
             "Starting headless simulation: generator {Generator}, run seed {Seed} ({SeedSource}), ticks {Ticks}",
             settings.Generator,
@@ -115,9 +134,99 @@ internal sealed class SimulationRunner(
         }
 
         RunSummary summary = CreateSummary(initialStateHash, stateHash, replayMatched, saveLoadMatched);
-        Console.Out.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
         logger.LogInformation("Headless simulation completed after {Ticks} ticks", simulation.TickCount);
-        return 0;
+        return summary;
+    }
+
+    private EnsembleRunSummary RunEnsemble()
+    {
+        ulong[] seeds = settings.EnsembleSeeds!;
+        int?[] populationSettings = settings.PopulationSweep is { Length: > 0 }
+            ? settings.PopulationSweep.Select(population => (int?)population).ToArray()
+            : new[] { settings.InitialPopulation };
+        var groups = new List<EnsembleGroupSummary>();
+
+        foreach (int? populationSetting in populationSettings)
+        {
+            var replicates = new List<EnsembleReplicateResult>();
+            foreach (ulong seed in seeds)
+            {
+                HarnessStartupSettings replicateSettings = settings with
+                {
+                    Seed = seed,
+                    SeedSource = SeedSource.Ensemble,
+                    InitialPopulation = populationSetting,
+                    EnsembleSeeds = null,
+                    PopulationSweep = null,
+                };
+                var replicateSimulation = new WorldSimulation(
+                    HarnessHostBuilder.CreateGenerator(replicateSettings),
+                    new Pcg32Random(seed),
+                    seed,
+                    settings.WorldWidth,
+                    settings.WorldHeight);
+                RunSummary summary = new SimulationRunner(replicateSimulation, replicateSettings, logger).RunSingle();
+                replicates.Add(new EnsembleReplicateResult(
+                    seed,
+                    summary.InitialPopulation,
+                    summary.LivingEntityCount,
+                    summary.ReproductionEvents.Births,
+                    summary.AlgaeBiomass,
+                    summary.ExtinctionTick,
+                    summary.InitialStateHash,
+                    summary.StateHash));
+            }
+
+            groups.Add(new EnsembleGroupSummary(
+                populationSetting,
+                replicates.Count,
+                CreateEnsembleStatistics(replicates),
+                replicates.ToArray()));
+        }
+
+        (string? revision, bool? workingTreeDirty) = GetGitMetadata();
+        return new EnsembleRunSummary(
+            "stochastic-ensemble",
+            settings.PopulationSweep is null
+                ? "distinct seeds; each member is deterministically replayable"
+                : "initial-population sweep across distinct seeds; each member is deterministically replayable",
+            WorldSettings.RulesVersion,
+            settings.Generator,
+            settings.Scenario,
+            settings.WorldWidth,
+            settings.WorldHeight,
+            settings.Ticks,
+            "PCG32",
+            revision,
+            workingTreeDirty,
+            CreateRunManifestParameters(),
+            seeds,
+            groups.ToArray());
+    }
+
+    private static EnsembleGroupStatistics CreateEnsembleStatistics(IReadOnlyCollection<EnsembleReplicateResult> replicates)
+    {
+        double[] livingPopulations = replicates.Select(replicate => (double)replicate.LivingPopulation).ToArray();
+        double[] births = replicates.Select(replicate => (double)replicate.Births).ToArray();
+        double[] algae = replicates.Select(replicate => replicate.AlgaeBiomass).ToArray();
+        long[] extinctionTicks = replicates.Where(replicate => replicate.ExtinctionTick.HasValue)
+            .Select(replicate => replicate.ExtinctionTick!.Value).ToArray();
+        return new EnsembleGroupStatistics(
+            livingPopulations.Average(),
+            SampleStandardDeviation(livingPopulations),
+            births.Average(),
+            SampleStandardDeviation(births),
+            algae.Average(),
+            SampleStandardDeviation(algae),
+            extinctionTicks.Length,
+            extinctionTicks.Length == 0 ? null : extinctionTicks.Average());
+    }
+
+    private static double SampleStandardDeviation(double[] values)
+    {
+        double mean = values.Average();
+        double sumSquaredDifferences = values.Sum(value => (value - mean) * (value - mean));
+        return Math.Sqrt(sumSquaredDifferences / (values.Length - 1));
     }
 
     private StreamWriter? OpenMetricsWriter()
@@ -346,6 +455,7 @@ internal sealed class SimulationRunner(
             entities.OfType<OinkEntity>().Where(oink => !oink.IsDead).ToArray());
         (string? revision, bool? workingTreeDirty) = GetGitMetadata();
         return new RunSummary(
+            "single-seeded-run",
             WorldSettings.RulesVersion,
             settings.Generator,
             settings.Scenario,

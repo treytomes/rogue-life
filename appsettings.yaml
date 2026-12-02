@@ -30,3 +30,6 @@ Harness:
   MetricsIntervalTicks: 1440
   # Saved-state snapshots are opt-in via --snapshot-directory.
   SnapshotIntervalTicks: 1440
+  # Optional ensemble example; a population sweep requires ensemble seeds.
+  # EnsembleSeeds: 1,2,3
+  # PopulationSweep: 10,50,100

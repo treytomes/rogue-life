@@ -95,6 +95,8 @@ Harness options:
 | `--metrics-interval-ticks` | Sampling interval, default 1440 (one simulated day). |
 | `--snapshot-directory` | Write saved-state checkpoints into this directory, including tick zero and the final tick. |
 | `--snapshot-interval-ticks` | Checkpoint interval, default 1440 ticks; also configurable as `Harness:SnapshotIntervalTicks`. |
+| `--ensemble-seeds` | Run an intentionally varied ensemble from distinct comma-separated seeds, such as `1,2,3`. |
+| `--population-sweep` | Compare comma-separated initial populations across every ensemble seed; requires `--ensemble-seeds`. |
 | `--verify-replay` | Rerun the same seeded scenario and fail unless the state hash matches. |
 | `--verify-save-load` | Save a mid-run checkpoint, reload it, and fail unless the continuation matches. |
 | `--config`, `-c` | Use a different `appsettings.yaml`. |
@@ -106,6 +108,14 @@ scenario, population setting and realized starting population, dimensions,
 ticks, counts, algae biomass, and verification results. It logs to
 stderr plus the rolling file under `logs/`. Metrics and log output are local
 artifacts and are not committed.
+
+Single-run output identifies itself as `single-seeded-run`; `--verify-replay`
+checks that one input set repeats exactly. Ensemble output identifies itself as
+`stochastic-ensemble`, lists every seed and replicate result, and reports means,
+sample standard deviations, and extinction counts per population setting. Each
+ensemble member remains deterministic for its own seed. Metrics and snapshot
+files are disabled in ensemble mode so replicate outputs cannot overwrite each
+other.
 
 ### Observed baseline behavior
 

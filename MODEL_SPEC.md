@@ -122,6 +122,13 @@ Optional periodic saved-state snapshots can be written at tick zero, each
 configured interval, and the final tick. Snapshot files use the versioned
 saved-state format described below.
 
+Single-seed runs are labeled `single-seeded-run`; replay verification repeats
+the same inputs and checks exact state-hash equality. Ensemble runs use distinct
+explicit seeds and are labeled `stochastic-ensemble`. They report per-setting
+means, sample standard deviations, extinction counts, and each replicate's
+seed and hashes. Each member remains deterministically replayable. Metrics and
+snapshot outputs are disabled in ensemble mode to avoid path collisions.
+
 ## World and clocks as currently implemented
 
 - The active world is 256 by 256 cells. `CavernGenerator` is active; a spacious

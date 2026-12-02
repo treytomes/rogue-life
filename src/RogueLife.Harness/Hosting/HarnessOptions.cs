@@ -15,7 +15,9 @@ internal sealed record HarnessOptions(
     int? WorldWidth,
     int? WorldHeight,
     string? SnapshotDirectory,
-    int? SnapshotIntervalTicks);
+    int? SnapshotIntervalTicks,
+    string? EnsembleSeeds,
+    string? PopulationSweep);
 
 internal enum SeedSource
 {
@@ -23,6 +25,7 @@ internal enum SeedSource
     CommandLine,
     Configuration,
     Random,
+    Ensemble,
 }
 
 internal sealed record HarnessStartupSettings(
@@ -41,5 +44,7 @@ internal sealed record HarnessStartupSettings(
     int WorldWidth,
     int WorldHeight,
     string? SnapshotDirectory,
-    int SnapshotIntervalTicks);
+    int SnapshotIntervalTicks,
+    ulong[]? EnsembleSeeds,
+    int[]? PopulationSweep);
 

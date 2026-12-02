@@ -70,6 +70,14 @@ internal static class Program
         {
             Description = "Ticks between saved-state snapshots; defaults to one simulated day.",
         };
+        Option<string?> ensembleSeedsOption = new("--ensemble-seeds")
+        {
+            Description = "Comma-separated distinct seeds for an intentionally varied ensemble, for example 1,2,3.",
+        };
+        Option<string?> populationSweepOption = new("--population-sweep")
+        {
+            Description = "Comma-separated initial populations to compare; requires --ensemble-seeds.",
+        };
 
         RootCommand root = new("Headless RogueLife simulation runner.")
         {
@@ -88,6 +96,8 @@ internal static class Program
             worldHeightOption,
             snapshotDirectoryOption,
             snapshotIntervalOption,
+            ensembleSeedsOption,
+            populationSweepOption,
         };
 
         root.SetAction(parseResult =>
@@ -107,7 +117,9 @@ internal static class Program
                 parseResult.GetValue(worldWidthOption),
                 parseResult.GetValue(worldHeightOption),
                 parseResult.GetValue(snapshotDirectoryOption),
-                parseResult.GetValue(snapshotIntervalOption));
+                parseResult.GetValue(snapshotIntervalOption),
+                parseResult.GetValue(ensembleSeedsOption),
+                parseResult.GetValue(populationSweepOption));
 
             using IHost host = HarnessHostBuilder.Build(options);
             host.Start();

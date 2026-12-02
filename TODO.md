@@ -191,8 +191,10 @@ explain why it changed.
   parameter values in the run manifest. The summary records source revision and
   dirty state, initial/final hashes, PRNG, population settings, dimensions,
   biology and reproduction parameters, and snapshot path/interval.
-- [ ] Compare repeated runs and parameter sweeps with summary statistics; clearly
+- [x] Compare repeated runs and parameter sweeps with summary statistics; clearly
   distinguish deterministic replay from intentionally stochastic ensembles.
+  Added distinct-seed ensembles and initial-population sweeps with per-setting
+  means, sample standard deviations, extinction counts, and per-replicate hashes.
 
 ## Phase 5: Keep the UI an observer
 
