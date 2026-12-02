@@ -326,10 +326,23 @@ partially updated heat or humidity during the same tick.
 ## Oink organism as currently implemented
 
 - Oinks begin at integer cell coordinates with a random gender and direction.
-  Maturity age is three simulated days; maximum lifespan is twelve simulated
-  days. Metabolism is 0.0001 per tick, hunger multiplier 5, and thirst
+  Maturity age is three simulated days. Probabilistic old-age mortality begins
+  after age 12 days and reaches certainty at age 24 days. Metabolism is 0.0001
+  per tick, hunger multiplier 5, and thirst
   multiplier 1. Their perception radius is 18, with sight factor 0.3 and smell
   factor 0.5.
+- **Trait policy:** Oink parameters are fixed species traits, not individual
+  variation. Metabolism, hunger and thirst multipliers, perception, maturity
+  age, and behavior configuration use the same defaults for founders and
+  offspring; no traits are inherited from parents. Metabolism and need
+  multipliers determine hunger/thirst accumulation. Perception determines the
+  range for social and resource behaviors. Hunger and thirst change resource-
+  seeking priority and reproduction eligibility (both must be at or below 0.5).
+  Needs do not cause mortality in the active ruleset, so these traits affect
+  survival only indirectly through resource access; no direct health or
+  lifespan trait is currently modeled. `BaseSpeed` is persisted but does not
+  currently alter movement, which is determined by the occupied cell's
+  movement multiplier.
 - Behavior order is old-age death, thirst, hunger, mate attraction, separation,
   alignment, wandering, cohesion. Mate attraction applies only to mature males
   passing the reproduction need gate; they steer toward the nearest living,
@@ -542,6 +555,21 @@ Version 1 remains birth-free. The rules below define active version 2 behavior.
   entities in ID order so births survive load.
 - **Version boundary:** this implementation uses rules version 2. A v2-only
   build rejects v1 saves; it never continues them silently under v2 behavior.
+
+## Population outcome measurements
+
+The headless harness treats extinction as the first committed tick at which no
+living Oinks remain. The run summary and every metrics record report that tick
+as `extinctionTick`; it remains null if extinction has not occurred. The
+pre-tick metrics record can report extinction at tick zero for an initially
+empty population.
+
+Overcrowding is measured using the reproduction density neighborhood: for
+each living Oink, count living Oinks (including itself) within an inclusive
+circular radius of 8 cells. `overcrowdedOinks` counts organisms whose local
+density exceeds the preferred density of 8, and `maximumLocalOinkDensity` is
+the largest such local count. These are diagnostics only; density continues to
+reduce conception probability rather than imposing a hard population cutoff.
 
 **Mate attraction (behavior, not a reproduction rule):** a mature male passing
 the need gate steers toward the nearest living, mature female who is not

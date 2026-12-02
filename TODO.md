@@ -141,14 +141,17 @@ explain why it changed.
   state. The immutable rules are specified in `MODEL_SPEC.md`.
 - [ ] Define hunger and thirst as resource flows: intake, metabolism, starvation
   thresholds, and the effect of consuming algae or water on the environment.
-- [ ] Decide which organism traits are fixed and which vary or inherit, and define
+- [x] Decide which organism traits are fixed and which vary or inherit, and define
   how traits affect survival and reproduction before adding learning or neural
-  behavior.
+  behavior. Current Oinks use fixed species parameters; offspring receive the
+  same defaults, with no individual variation or inheritance.
 - [x] Handle failed offspring placement explicitly: a birth with no floor space
   defers one simulated day and is counted, and a pregnancy whose mother dies is
   recorded as a loss.
-- [ ] Add explicit handling for extinction and overcrowding so population
-  outcomes are measurable rather than accidental.
+- [x] Add explicit handling for extinction and overcrowding so population
+  outcomes are measurable rather than accidental. The harness records the first
+  tick with zero living Oinks, plus the count of Oinks in overcrowded local
+  neighborhoods and maximum local density.
 
 ## Phase 4: Build an experiment harness
 
@@ -202,12 +205,11 @@ explain why it changed.
   reproduction rules; see `MODEL_SPEC.md`.
 - [ ] UI cadence currently advances world time by one minute per timer tick;
   experiments need an explicit, independently controlled tick duration.
-- [ ] The age-based conception curve is calibrated against
-  `ReproductionRules.MaximumLifespanDays = 24`, but an Oink lives
-  `MaturityAge * 4` = 12 days, so the 90% peak at age 14.4 days is unreachable
-  and the curve's decline branch never runs. Measured conception rates were 35%
-  and 39% in 30-day runs. Align the curve with the real lifespan before judging
-  population stability.
+- [x] Verify the conception curve against Oink lifespan. Age 12 days begins
+  probabilistic old-age mortality; it is not a hard lifespan. Mortality reaches
+  certainty at age 24, so the conception curve's age-14.4 peak and decline
+  branch are reachable. Daily conception attempts sample the curve at daily age
+  intervals, so the peak is approximated by the nearest attempt ages.
 - [ ] The founding cohort is generated at age zero, so the entire starting
   population reaches the age-12 mortality wall together and produces a
   synchronized crash. Consider staggered initial ages.

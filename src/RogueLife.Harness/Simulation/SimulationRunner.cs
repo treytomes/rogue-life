@@ -12,6 +12,8 @@ internal sealed class SimulationRunner(
     HarnessStartupSettings settings,
     ILogger<SimulationRunner> logger)
 {
+    private long? _extinctionTick;
+
     public int Run()
     {
         logger.LogInformation(
@@ -24,12 +26,14 @@ internal sealed class SimulationRunner(
         using StreamWriter? metricsWriter = OpenMetricsWriter();
         if (metricsWriter != null)
         {
+            RecordExtinctionIfNeeded();
             WriteMetrics(metricsWriter);
         }
 
         for (int i = 0; i < settings.Ticks; i++)
         {
             simulation.Tick();
+            RecordExtinctionIfNeeded();
             if (metricsWriter != null
                 && (simulation.TickCount % settings.MetricsIntervalTicks == 0 || i == settings.Ticks - 1))
             {
@@ -123,6 +127,7 @@ internal sealed class SimulationRunner(
     {
         OinkEntity[] oinks = simulation.Entities.OfType<OinkEntity>().ToArray();
         OinkEntity[] living = oinks.Where(oink => !oink.IsDead).ToArray();
+        (int overcrowdedOinks, int maximumLocalDensity) = GetDensityMetrics(living);
         double algaeBiomass = simulation.Cells.OfType<FloorWorldCell>().Sum(floor => (double)floor.AlgaeLevel);
         PopulationMetrics metrics = new(
             WorldSettings.RulesVersion,
@@ -138,11 +143,47 @@ internal sealed class SimulationRunner(
             living.Count(oink => oink.Gender == Gender.Female),
             living.Count(oink => oink.Gender == Gender.Male),
             living.Count(oink => oink.Gender == Gender.Female && oink.IsPregnant),
+            _extinctionTick,
+            overcrowdedOinks,
+            maximumLocalDensity,
             living.Length == 0 ? 0 : living.Average(oink => oink.Hunger),
             living.Length == 0 ? 0 : living.Average(oink => oink.Thirst),
             algaeBiomass,
             simulation.ReproductionEvents);
         writer.WriteLine(JsonSerializer.Serialize(metrics));
+    }
+
+    private void RecordExtinctionIfNeeded()
+    {
+        if (_extinctionTick is null && !simulation.Entities.OfType<OinkEntity>().Any(oink => !oink.IsDead))
+        {
+            _extinctionTick = simulation.TickCount;
+        }
+    }
+
+    private static (int OvercrowdedOinks, int MaximumLocalDensity) GetDensityMetrics(OinkEntity[] living)
+    {
+        const double densityRadiusSquared = 64.0;
+        const int preferredDensity = 8;
+        int overcrowdedOinks = 0;
+        int maximumLocalDensity = 0;
+
+        foreach (OinkEntity center in living)
+        {
+            int localDensity = living.Count(candidate =>
+            {
+                double dx = candidate.Position.X - center.Position.X;
+                double dy = candidate.Position.Y - center.Position.Y;
+                return (dx * dx) + (dy * dy) <= densityRadiusSquared;
+            });
+            maximumLocalDensity = Math.Max(maximumLocalDensity, localDensity);
+            if (localDensity > preferredDensity)
+            {
+                overcrowdedOinks++;
+            }
+        }
+
+        return (overcrowdedOinks, maximumLocalDensity);
     }
 
     private RunSummary CreateSummary(string stateHash, bool? replayMatched, bool? saveLoadMatched)
@@ -199,6 +240,8 @@ internal sealed class SimulationRunner(
             }
         }
         int deadEntityCount = entityCount - livingEntityCount;
+        (int overcrowdedOinks, int maximumLocalDensity) = GetDensityMetrics(
+            entities.OfType<OinkEntity>().Where(oink => !oink.IsDead).ToArray());
         return new RunSummary(
             WorldSettings.RulesVersion,
             settings.Generator,
@@ -215,6 +258,9 @@ internal sealed class SimulationRunner(
             entityCount,
             livingEntityCount,
             deadEntityCount,
+            _extinctionTick,
+            overcrowdedOinks,
+            maximumLocalDensity,
             stateHash,
             replayMatched,
             saveLoadMatched,
