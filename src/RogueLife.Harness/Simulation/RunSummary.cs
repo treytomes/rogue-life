@@ -3,6 +3,9 @@ namespace RogueLife.Harness.Simulation;
 internal sealed record RunSummary(
     int RulesVersion,
     string Generator,
+    string Scenario,
+    int? InitialPopulationSetting,
+    int InitialPopulation,
     ulong? RunSeed,
     string SeedSource,
     int RequestedTicks,

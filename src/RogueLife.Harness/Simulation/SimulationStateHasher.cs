@@ -15,6 +15,8 @@ internal static class SimulationStateHasher
             SimulationSaveState completeState = simulation.CaptureState(settings.Generator);
             writer.Write(WorldSettings.RulesVersion);
             writer.Write(settings.Generator);
+            writer.Write(settings.Scenario);
+            writer.Write(settings.InitialPopulation ?? -1);
             writer.Write(settings.Seed!.Value);
             writer.Write(settings.Ticks);
             writer.Write(simulation.Cells.Width);

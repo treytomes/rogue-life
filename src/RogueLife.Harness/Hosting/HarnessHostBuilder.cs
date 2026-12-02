@@ -38,12 +38,7 @@ internal static class HarnessHostBuilder
 
         builder.Services.AddSingleton(settings);
         builder.Services.AddSingleton<IRandom>(_ => new Pcg32Random(settings.Seed!.Value));
-        builder.Services.AddSingleton<WorldGenerator>(_ => settings.Generator switch
-        {
-            "cavern" => new CavernGenerator(),
-            "spacious" => new SpaciousCavernGenerator(),
-            _ => throw new InvalidOperationException($"Unsupported world generator '{settings.Generator}'."),
-        });
+        builder.Services.AddSingleton<WorldGenerator>(_ => CreateGenerator(settings));
         builder.Services.AddSingleton(serviceProvider => new WorldSimulation(
             serviceProvider.GetRequiredService<WorldGenerator>(),
             serviceProvider.GetRequiredService<IRandom>(),
@@ -93,10 +88,48 @@ internal static class HarnessHostBuilder
             throw new FormatException("Harness:Generator must be 'cavern' or 'spacious'.");
         }
 
+        string scenario = (options.Scenario ?? configuration["Harness:Scenario"] ?? "baseline").Trim().ToLowerInvariant();
+        if (scenario is not ("baseline" or "sparse" or "dense"))
+        {
+            throw new FormatException("Harness:Scenario must be 'baseline', 'sparse', or 'dense'.");
+        }
+
+        int? populationOverride = options.InitialPopulation;
+        if (!populationOverride.HasValue && configuration["Harness:InitialPopulation"] is string configuredPopulation)
+        {
+            if (!int.TryParse(configuredPopulation, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPopulation))
+            {
+                throw new FormatException("Harness:InitialPopulation must be a non-negative integer.");
+            }
+
+            populationOverride = parsedPopulation;
+        }
+
+        if (populationOverride < 0 || populationOverride > 1_000_000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), populationOverride,
+                "Initial population must be between zero and one million.");
+        }
+
+        int? initialPopulation = populationOverride ?? scenario switch
+        {
+            "sparse" => 10,
+            "dense" => 200,
+            _ => null,
+        };
+
         string logLevel = options.LogLevel ?? configuration["Serilog:MinimumLevel"] ?? "Information";
         return new HarnessStartupSettings(ticks, seed, seedSource, generator, logLevel, configFile,
-            options.VerifyReplay, options.VerifySaveLoad, options.MetricsPath, metricsIntervalTicks);
+            options.VerifyReplay, options.VerifySaveLoad, options.MetricsPath, metricsIntervalTicks,
+            scenario, initialPopulation);
     }
+
+    internal static WorldGenerator CreateGenerator(HarnessStartupSettings settings) => settings.Generator switch
+    {
+        "cavern" => new CavernGenerator(settings.InitialPopulation),
+        "spacious" => new SpaciousCavernGenerator(settings.InitialPopulation),
+        _ => throw new InvalidOperationException($"Unsupported world generator '{settings.Generator}'."),
+    };
 
     private static int ParseInt(string? value, int defaultValue, string key)
     {

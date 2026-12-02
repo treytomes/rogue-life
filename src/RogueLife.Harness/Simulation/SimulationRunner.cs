@@ -13,6 +13,7 @@ internal sealed class SimulationRunner(
     ILogger<SimulationRunner> logger)
 {
     private long? _extinctionTick;
+    private readonly int _initialPopulation = simulation.Entities.Count();
 
     public int Run()
     {
@@ -24,9 +25,9 @@ internal sealed class SimulationRunner(
             settings.Ticks);
 
         using StreamWriter? metricsWriter = OpenMetricsWriter();
+        RecordExtinctionIfNeeded();
         if (metricsWriter != null)
         {
-            RecordExtinctionIfNeeded();
             WriteMetrics(metricsWriter);
         }
 
@@ -46,12 +47,7 @@ internal sealed class SimulationRunner(
         bool? replayMatched = null;
         if (settings.VerifyReplay)
         {
-            WorldGenerator generator = settings.Generator switch
-            {
-                "cavern" => new CavernGenerator(),
-                "spacious" => new SpaciousCavernGenerator(),
-                _ => throw new InvalidOperationException($"Unsupported world generator '{settings.Generator}'."),
-            };
+            WorldGenerator generator = HarnessHostBuilder.CreateGenerator(settings);
             var replay = new WorldSimulation(generator, new Pcg32Random(settings.Seed!.Value), settings.Seed.Value);
             for (int i = 0; i < settings.Ticks; i++) replay.Tick();
             string replayHash = SimulationStateHasher.Compute(replay, settings);
@@ -66,12 +62,7 @@ internal sealed class SimulationRunner(
         bool? saveLoadMatched = null;
         if (settings.VerifySaveLoad)
         {
-            WorldGenerator checkpointGenerator = settings.Generator switch
-            {
-                "cavern" => new CavernGenerator(),
-                "spacious" => new SpaciousCavernGenerator(),
-                _ => throw new InvalidOperationException($"Unsupported world generator '{settings.Generator}'."),
-            };
+            WorldGenerator checkpointGenerator = HarnessHostBuilder.CreateGenerator(settings);
             var checkpointRun = new WorldSimulation(
                 checkpointGenerator, new Pcg32Random(settings.Seed!.Value), settings.Seed.Value);
             int checkpointTick = settings.Ticks / 2;
@@ -132,6 +123,9 @@ internal sealed class SimulationRunner(
         PopulationMetrics metrics = new(
             WorldSettings.RulesVersion,
             settings.Generator,
+            settings.Scenario,
+            settings.InitialPopulation,
+            _initialPopulation,
             settings.Seed,
             simulation.TickCount,
             (long)simulation.WorldTime.TotalMinutes,
@@ -245,6 +239,9 @@ internal sealed class SimulationRunner(
         return new RunSummary(
             WorldSettings.RulesVersion,
             settings.Generator,
+            settings.Scenario,
+            settings.InitialPopulation,
+            _initialPopulation,
             settings.Seed,
             settings.SeedSource.ToString(),
             settings.Ticks,

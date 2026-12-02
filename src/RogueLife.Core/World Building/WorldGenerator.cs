@@ -1,3 +1,5 @@
+using System;
+
 namespace RogueLife
 {
     /// <summary>Represents WorldGenerator in the simulation.</summary>
@@ -5,6 +7,23 @@ namespace RogueLife
     {
         /// <summary>Defines the _random value.</summary>
         protected IRandom _random;
+
+        /// <summary>Creates a generator with an optional fixed initial population.</summary>
+        protected WorldGenerator(int? initialPopulationOverride = null)
+        {
+            if (initialPopulationOverride < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(initialPopulationOverride));
+            }
+
+            InitialPopulationOverride = initialPopulationOverride;
+        }
+
+        /// <summary>Gets the optional fixed initial population.</summary>
+        protected int? InitialPopulationOverride { get; }
+
+        /// <summary>Chooses the configured population or the default seeded range.</summary>
+        protected int ChooseInitialPopulation() => InitialPopulationOverride ?? _random.Next(50, 100);
 
         /// <summary>Executes the Generate behavior.</summary>
         public void Generate(IWorldState world)

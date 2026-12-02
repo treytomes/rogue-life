@@ -46,6 +46,14 @@ internal static class Program
         {
             Description = "Ticks between metrics records. Defaults to one simulated day (1440 ticks).",
         };
+        Option<string?> scenarioOption = new("--scenario")
+        {
+            Description = "Population scenario: baseline, sparse, or dense. Defaults to baseline.",
+        };
+        Option<int?> initialPopulationOption = new("--initial-population")
+        {
+            Description = "Fixed initial population from 0 to 1000000. Overrides the population selected by --scenario.",
+        };
 
         RootCommand root = new("Headless RogueLife simulation runner.")
         {
@@ -58,6 +66,8 @@ internal static class Program
             verifySaveLoadOption,
             metricsPathOption,
             metricsIntervalOption,
+            scenarioOption,
+            initialPopulationOption,
         };
 
         root.SetAction(parseResult =>
@@ -71,7 +81,9 @@ internal static class Program
                 parseResult.GetValue(verifyReplayOption),
                 parseResult.GetValue(verifySaveLoadOption),
                 parseResult.GetValue(metricsPathOption),
-                parseResult.GetValue(metricsIntervalOption));
+                parseResult.GetValue(metricsIntervalOption),
+                parseResult.GetValue(scenarioOption),
+                parseResult.GetValue(initialPopulationOption));
 
             using IHost host = HarnessHostBuilder.Build(options);
             host.Start();

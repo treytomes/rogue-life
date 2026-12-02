@@ -88,6 +88,8 @@ Harness options:
 | `--ticks`, `-t` | Ticks to run; overrides `Harness:Ticks`. |
 | `--seed`, `-s` | Run seed; overrides `Simulation:Seed`, otherwise a random seed is generated and reported. |
 | `--generator`, `-g` | `cavern` (default) or `spacious`. |
+| `--scenario` | Population preset: `baseline` (seeded 50-99), `sparse` (10), or `dense` (200). |
+| `--initial-population` | Set a fixed population from 0 to 1,000,000; overrides the scenario preset. Also configurable as `Harness:InitialPopulation`. |
 | `--metrics-path` | Write JSON Lines population metrics to this file. |
 | `--metrics-interval-ticks` | Sampling interval, default 1440 (one simulated day). |
 | `--verify-replay` | Rerun the same seeded scenario and fail unless the state hash matches. |
@@ -95,8 +97,9 @@ Harness options:
 | `--config`, `-c` | Use a different `appsettings.yaml`. |
 | `--log-level` | Override the Serilog minimum level. |
 
-The harness prints a JSON run summary to stdout (seed, seed source, ticks,
-counts, algae biomass, state hash, and any verification results) and logs to
+The harness prints a JSON run summary to stdout (seed, seed source, scenario,
+population setting and realized starting population, ticks, counts, algae
+biomass, state hash, and any verification results) and logs to
 stderr plus the rolling file under `logs/`. Metrics and log output are local
 artifacts and are not committed.
 

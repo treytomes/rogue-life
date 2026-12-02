@@ -9,7 +9,9 @@ internal sealed record HarnessOptions(
     bool VerifyReplay,
     bool VerifySaveLoad,
     string? MetricsPath,
-    int? MetricsIntervalTicks);
+    int? MetricsIntervalTicks,
+    string? Scenario,
+    int? InitialPopulation);
 
 internal enum SeedSource
 {
@@ -29,5 +31,7 @@ internal sealed record HarnessStartupSettings(
     bool VerifyReplay,
     bool VerifySaveLoad,
     string? MetricsPath,
-    int MetricsIntervalTicks);
+    int MetricsIntervalTicks,
+    string Scenario,
+    int? InitialPopulation);
 

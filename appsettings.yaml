@@ -20,5 +20,9 @@ Harness:
   # A short default keeps a manual headless invocation quick; pass --ticks for longer runs.
   Ticks: 1
   Generator: cavern
+  # Population preset: baseline (seeded 50-99), sparse (10), or dense (200).
+  Scenario: baseline
+  # Optional fixed count that overrides the selected scenario's population.
+  # InitialPopulation: 75
   # Population metrics are opt-in via --metrics-path; default snapshots are daily.
   MetricsIntervalTicks: 1440

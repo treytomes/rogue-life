@@ -172,8 +172,10 @@ explain why it changed.
   Added focused xUnit scenarios with exact or bounded post-transition values.
 - [x] Extend the headless runner to accept a tick count, seed, and generator and
   to emit a machine-readable JSON result with a state hash.
-- [ ] Add scenario selection and explicit model-parameter overrides to the
-  harness.
+- [x] Add scenario selection and explicit model-parameter overrides to the
+  harness. Added baseline, sparse, and dense population presets plus a fixed
+  `--initial-population` / `Harness:InitialPopulation` override; the selected
+  scenario, override, and realized starting population appear in run output.
 - [ ] Add configurable experiment parameters and world dimensions; remove
   hard-coded 256-wide placement ranges from generators.
 - [x] Record time-series metrics with `--metrics-path`: algae biomass, organism

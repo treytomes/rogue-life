@@ -1,8 +1,17 @@
+using System.Linq;
+
 namespace RogueLife
 {
     /// <summary>Represents SpaciousCavernGenerator in the simulation.</summary>
     public class SpaciousCavernGenerator : WorldGenerator
     {
+        /// <summary>Creates a spacious cavern generator.</summary>
+        /// <param name="initialPopulationOverride">Optional fixed starting population.</param>
+        public SpaciousCavernGenerator(int? initialPopulationOverride = null)
+			: base(initialPopulationOverride)
+		{
+		}
+
         /// <summary>Executes the BuildWorld behavior.</summary>
         public override void BuildWorld(IWorldState world)
         {
@@ -45,24 +54,13 @@ namespace RogueLife
         /// <summary>Executes the PlaceEntities behavior.</summary>
         public override void PlaceEntities(IWorldState world)
         {
-            var numEntities = _random.Next(50, 100);
-            for (var n = 0; n < numEntities; n++)
+            var numEntities = ChooseInitialPopulation();
+            FloorWorldCell[] floorCells = world.Cells.OfType<FloorWorldCell>().ToArray();
+            for (var n = 0; n < numEntities && floorCells.Length > 0; n++)
             {
-                var isPlaced = false;
-                while (!isPlaced)
-                {
-                    var x = _random.Next(0, 256);
-                    var y = _random.Next(0, 256);
-                    var cell = world.Cells[x, y];
-                    if (!(cell is FloorWorldCell))
-                    {
-                        continue;
-                    }
-
-                    var oink = new OinkEntity(x, y, world.Random);
-                    world.Entities.Add(oink);
-                    isPlaced = true;
-                }
+                FloorWorldCell cell = floorCells[_random.Next(floorCells.Length)];
+                var oink = new OinkEntity((int)cell.Position.X, (int)cell.Position.Y, world.Random);
+                world.Entities.Add(oink);
             }
         }
 
