@@ -90,6 +90,7 @@ Harness options:
 | `--generator`, `-g` | `cavern` (default) or `spacious`. |
 | `--scenario` | Population preset: `baseline` (seeded 50-99), `sparse` (10), or `dense` (200). |
 | `--initial-population` | Set a fixed population from 0 to 1,000,000; overrides the scenario preset. Also configurable as `Harness:InitialPopulation`. |
+| `--width`, `--height` | World dimensions in cells (3-2048 each); override `Harness:WorldWidth` and `Harness:WorldHeight`. |
 | `--metrics-path` | Write JSON Lines population metrics to this file. |
 | `--metrics-interval-ticks` | Sampling interval, default 1440 (one simulated day). |
 | `--verify-replay` | Rerun the same seeded scenario and fail unless the state hash matches. |

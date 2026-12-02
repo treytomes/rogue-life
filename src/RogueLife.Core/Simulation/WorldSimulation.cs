@@ -21,11 +21,35 @@ namespace RogueLife
         #region Constructors
 
         /// <summary>Creates an instance of WorldSimulation.</summary>
+        /// <param name="generator">World layout and population generator.</param>
+        /// <param name="random">Run-owned random source.</param>
+        /// <param name="runSeed">Seed identifying the run.</param>
         public WorldSimulation(WorldGenerator generator, IRandom random, ulong runSeed)
+            : this(generator, random, runSeed, WorldSettings.WorldWidth, WorldSettings.WorldHeight)
         {
+        }
+
+        /// <summary>Creates an instance of WorldSimulation with explicit dimensions.</summary>
+        /// <param name="generator">World layout and population generator.</param>
+        /// <param name="random">Run-owned random source.</param>
+        /// <param name="runSeed">Seed identifying the run.</param>
+        /// <param name="width">World width in cells.</param>
+        /// <param name="height">World height in cells.</param>
+        public WorldSimulation(
+            WorldGenerator generator,
+            IRandom random,
+            ulong runSeed,
+            int width,
+            int height)
+        {
+            if (width < 3 || width > 2048)
+                throw new ArgumentOutOfRangeException(nameof(width), "World width must be from 3 through 2048 cells.");
+            if (height < 3 || height > 2048)
+                throw new ArgumentOutOfRangeException(nameof(height), "World height must be from 3 through 2048 cells.");
+
             Random = random ?? throw new ArgumentNullException(nameof(random));
             RunSeed = runSeed;
-            Cells = new WorldCellCollection(WorldSettings.WorldWidth, WorldSettings.WorldHeight);
+            Cells = new WorldCellCollection(width, height);
             Entities = new EntityCollection();
 
             generator.Generate(this);
@@ -42,7 +66,8 @@ namespace RogueLife
                 "spacious" => new SpaciousCavernGenerator(),
                 _ => throw new InvalidDataException($"Unsupported saved generator '{state.Generator}'."),
             };
-            var simulation = new WorldSimulation(generator, new Pcg32Random(state.RunSeed), state.RunSeed);
+            var simulation = new WorldSimulation(
+                generator, new Pcg32Random(state.RunSeed), state.RunSeed, state.WorldWidth, state.WorldHeight);
             simulation.RestoreState(state, state.Generator);
             return simulation;
         }

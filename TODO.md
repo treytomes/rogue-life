@@ -176,8 +176,10 @@ explain why it changed.
   harness. Added baseline, sparse, and dense population presets plus a fixed
   `--initial-population` / `Harness:InitialPopulation` override; the selected
   scenario, override, and realized starting population appear in run output.
-- [ ] Add configurable experiment parameters and world dimensions; remove
-  hard-coded 256-wide placement ranges from generators.
+- [x] Add configurable experiment parameters and world dimensions; remove
+  hard-coded 256-wide placement ranges from generators. Added fixed initial
+  population, width, and height settings to the harness; dimensions and realized
+  starting population are included in metrics and the final run summary.
 - [x] Record time-series metrics with `--metrics-path`: algae biomass, organism
   counts by age and sex, pregnant females, average hunger and thirst, and
   cumulative reproduction events.

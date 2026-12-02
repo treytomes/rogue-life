@@ -11,7 +11,9 @@ internal sealed record HarnessOptions(
     string? MetricsPath,
     int? MetricsIntervalTicks,
     string? Scenario,
-    int? InitialPopulation);
+    int? InitialPopulation,
+    int? WorldWidth,
+    int? WorldHeight);
 
 internal enum SeedSource
 {
@@ -33,5 +35,7 @@ internal sealed record HarnessStartupSettings(
     string? MetricsPath,
     int MetricsIntervalTicks,
     string Scenario,
-    int? InitialPopulation);
+    int? InitialPopulation,
+    int WorldWidth,
+    int WorldHeight);
 

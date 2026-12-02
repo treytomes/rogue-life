@@ -6,6 +6,8 @@ internal sealed record PopulationMetrics(
     string Scenario,
     int? InitialPopulationSetting,
     int InitialPopulation,
+    int WorldWidth,
+    int WorldHeight,
     ulong? RunSeed,
     long Tick,
     long WorldTimeMinutes,

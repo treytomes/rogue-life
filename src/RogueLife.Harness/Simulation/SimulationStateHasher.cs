@@ -17,6 +17,8 @@ internal static class SimulationStateHasher
             writer.Write(settings.Generator);
             writer.Write(settings.Scenario);
             writer.Write(settings.InitialPopulation ?? -1);
+            writer.Write(settings.WorldWidth);
+            writer.Write(settings.WorldHeight);
             writer.Write(settings.Seed!.Value);
             writer.Write(settings.Ticks);
             writer.Write(simulation.Cells.Width);

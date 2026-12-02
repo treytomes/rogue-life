@@ -42,7 +42,9 @@ internal static class HarnessHostBuilder
         builder.Services.AddSingleton(serviceProvider => new WorldSimulation(
             serviceProvider.GetRequiredService<WorldGenerator>(),
             serviceProvider.GetRequiredService<IRandom>(),
-            settings.Seed!.Value));
+            settings.Seed!.Value,
+            settings.WorldWidth,
+            settings.WorldHeight));
         builder.Services.AddSingleton<SimulationRunner>();
 
         return builder.Build();
@@ -118,10 +120,20 @@ internal static class HarnessHostBuilder
             _ => null,
         };
 
+        int worldWidth = options.WorldWidth
+            ?? ParseInt(configuration["Harness:WorldWidth"], WorldSettings.WorldWidth, "Harness:WorldWidth");
+        int worldHeight = options.WorldHeight
+            ?? ParseInt(configuration["Harness:WorldHeight"], WorldSettings.WorldHeight, "Harness:WorldHeight");
+        if (worldWidth is < 3 or > 2048 || worldHeight is < 3 or > 2048)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options),
+                "World width and height must each be from 3 through 2048 cells.");
+        }
+
         string logLevel = options.LogLevel ?? configuration["Serilog:MinimumLevel"] ?? "Information";
         return new HarnessStartupSettings(ticks, seed, seedSource, generator, logLevel, configFile,
             options.VerifyReplay, options.VerifySaveLoad, options.MetricsPath, metricsIntervalTicks,
-            scenario, initialPopulation);
+            scenario, initialPopulation, worldWidth, worldHeight);
     }
 
     internal static WorldGenerator CreateGenerator(HarnessStartupSettings settings) => settings.Generator switch

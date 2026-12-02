@@ -48,7 +48,8 @@ internal sealed class SimulationRunner(
         if (settings.VerifyReplay)
         {
             WorldGenerator generator = HarnessHostBuilder.CreateGenerator(settings);
-            var replay = new WorldSimulation(generator, new Pcg32Random(settings.Seed!.Value), settings.Seed.Value);
+            var replay = new WorldSimulation(generator, new Pcg32Random(settings.Seed!.Value), settings.Seed.Value,
+                settings.WorldWidth, settings.WorldHeight);
             for (int i = 0; i < settings.Ticks; i++) replay.Tick();
             string replayHash = SimulationStateHasher.Compute(replay, settings);
             replayMatched = CryptographicOperations.FixedTimeEquals(
@@ -64,7 +65,8 @@ internal sealed class SimulationRunner(
         {
             WorldGenerator checkpointGenerator = HarnessHostBuilder.CreateGenerator(settings);
             var checkpointRun = new WorldSimulation(
-                checkpointGenerator, new Pcg32Random(settings.Seed!.Value), settings.Seed.Value);
+                checkpointGenerator, new Pcg32Random(settings.Seed!.Value), settings.Seed.Value,
+                settings.WorldWidth, settings.WorldHeight);
             int checkpointTick = settings.Ticks / 2;
             for (int i = 0; i < checkpointTick; i++) checkpointRun.Tick();
 
@@ -126,6 +128,8 @@ internal sealed class SimulationRunner(
             settings.Scenario,
             settings.InitialPopulation,
             _initialPopulation,
+            settings.WorldWidth,
+            settings.WorldHeight,
             settings.Seed,
             simulation.TickCount,
             (long)simulation.WorldTime.TotalMinutes,
@@ -242,6 +246,8 @@ internal sealed class SimulationRunner(
             settings.Scenario,
             settings.InitialPopulation,
             _initialPopulation,
+            settings.WorldWidth,
+            settings.WorldHeight,
             settings.Seed,
             settings.SeedSource.ToString(),
             settings.Ticks,

@@ -6,6 +6,8 @@ internal sealed record RunSummary(
     string Scenario,
     int? InitialPopulationSetting,
     int InitialPopulation,
+    int WorldWidth,
+    int WorldHeight,
     ulong? RunSeed,
     string SeedSource,
     int RequestedTicks,

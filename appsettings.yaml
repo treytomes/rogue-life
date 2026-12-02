@@ -24,5 +24,7 @@ Harness:
   Scenario: baseline
   # Optional fixed count that overrides the selected scenario's population.
   # InitialPopulation: 75
+  WorldWidth: 256
+  WorldHeight: 256
   # Population metrics are opt-in via --metrics-path; default snapshots are daily.
   MetricsIntervalTicks: 1440

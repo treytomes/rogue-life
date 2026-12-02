@@ -95,6 +95,24 @@ public sealed class SimulationRulesTests
         Assert.Equal(firstState, secondState);
     }
 
+    [Fact]
+    public void CustomWorldDimensionsPersistThroughStateRestore()
+    {
+        const ulong seed = 23;
+        var original = new WorldSimulation(
+            new TestWorldGenerator(placeOink: false), new Pcg32Random(seed), seed, width: 16, height: 12);
+        SimulationSaveState saved = original.CaptureState("test");
+        var restored = new WorldSimulation(
+            new TestWorldGenerator(placeOink: false), new Pcg32Random(seed), seed, width: 16, height: 12);
+
+        restored.RestoreState(saved, "test");
+
+        Assert.Equal(16, restored.Cells.Width);
+        Assert.Equal(12, restored.Cells.Height);
+        Assert.Equal(JsonSerializer.Serialize(original.CaptureState("test")),
+            JsonSerializer.Serialize(restored.CaptureState("test")));
+    }
+
     private static WorldSimulation CreateSimulation(WorldGenerator generator)
     {
         const ulong seed = 4815162342;

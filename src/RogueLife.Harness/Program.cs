@@ -54,6 +54,14 @@ internal static class Program
         {
             Description = "Fixed initial population from 0 to 1000000. Overrides the population selected by --scenario.",
         };
+        Option<int?> worldWidthOption = new("--width")
+        {
+            Description = "World width in cells (3-2048). Overrides Harness:WorldWidth.",
+        };
+        Option<int?> worldHeightOption = new("--height")
+        {
+            Description = "World height in cells (3-2048). Overrides Harness:WorldHeight.",
+        };
 
         RootCommand root = new("Headless RogueLife simulation runner.")
         {
@@ -68,6 +76,8 @@ internal static class Program
             metricsIntervalOption,
             scenarioOption,
             initialPopulationOption,
+            worldWidthOption,
+            worldHeightOption,
         };
 
         root.SetAction(parseResult =>
@@ -83,7 +93,9 @@ internal static class Program
                 parseResult.GetValue(metricsPathOption),
                 parseResult.GetValue(metricsIntervalOption),
                 parseResult.GetValue(scenarioOption),
-                parseResult.GetValue(initialPopulationOption));
+                parseResult.GetValue(initialPopulationOption),
+                parseResult.GetValue(worldWidthOption),
+                parseResult.GetValue(worldHeightOption));
 
             using IHost host = HarnessHostBuilder.Build(options);
             host.Start();
