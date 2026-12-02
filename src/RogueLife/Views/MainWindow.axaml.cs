@@ -32,6 +32,7 @@ namespace RogueLife.Views
             if (_worldView != null)
             {
                 _worldView.Simulation = _viewModel.Simulation;
+                _worldView.SelectedEntityId = _viewModel.SelectedEntityId;
                 _worldView.CellSelected += OnCellSelected;
             }
 
@@ -82,7 +83,11 @@ namespace RogueLife.Views
 
         private void OnSimulationReplaced(object sender, System.EventArgs e)
         {
-            if (_worldView != null) _worldView.Simulation = _viewModel.Simulation;
+            if (_worldView != null)
+            {
+                _worldView.Simulation = _viewModel.Simulation;
+                _worldView.SelectedEntityId = _viewModel.SelectedEntityId;
+            }
         }
 
         private async Task ShowErrorAsync(string title, string message)
@@ -117,6 +122,7 @@ namespace RogueLife.Views
 
         private void OnWorldUpdated(object sender, System.EventArgs e)
         {
+            if (_worldView != null) _worldView.SelectedEntityId = _viewModel.SelectedEntityId;
             _worldView?.InvalidateVisual();
             _viewModel.UpdatePerformance(
                 _viewModel.Simulation.LastTickDuration,

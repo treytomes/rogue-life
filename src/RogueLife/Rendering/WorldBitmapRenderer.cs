@@ -13,6 +13,7 @@ namespace RogueLife.Rendering
         #region Constants
 
         private const int BytesPerPixel = 4;
+        private const int WaterAnimationIntervalMilliseconds = 500;
         private const float BlinkSpeed = 0.01f;
 
         #endregion
@@ -47,7 +48,7 @@ namespace RogueLife.Rendering
 
         #region Methods
 
-        public void Render(DrawingContext context, WorldSimulation simulation, double offsetX, double offsetY, double viewportWidth, double viewportHeight)
+        public void Render(DrawingContext context, WorldSimulation simulation, double offsetX, double offsetY, double viewportWidth, double viewportHeight, long? selectedEntityId, TimeSpan animationTime)
         {
             var start = Stopwatch.GetTimestamp();
             var roundedOffsetX = (int)Math.Round(offsetX);
@@ -77,7 +78,7 @@ namespace RogueLife.Rendering
                         continue;
                     }
 
-                    var glyph = GetGlyph(cell, simulation);
+                    var glyph = GetGlyph(cell, animationTime);
                     DrawCell(x, y, glyph, cell.ForegroundColor, cell.BackgroundColor, roundedOffsetX, roundedOffsetY);
                     visibleCellCount++;
                 }
@@ -93,9 +94,9 @@ namespace RogueLife.Rendering
                 }
 
                 var background = simulation.Cells[x, y]?.BackgroundColor ?? RgbColor.Black;
-                if (entity.IsSelected)
+                if (selectedEntityId == entity.Id)
                 {
-                    var amount = 0.5f * ((float)Math.Sin(BlinkSpeed * simulation.AnimationTime.TotalMilliseconds) + 1.0f);
+                    var amount = 0.5f * ((float)Math.Sin(BlinkSpeed * animationTime.TotalMilliseconds) + 1.0f);
                     background = RgbColor.Lerp(background, RgbColor.Red, amount);
                 }
 
@@ -244,11 +245,11 @@ namespace RogueLife.Rendering
             }
         }
 
-        private static int GetGlyph(WorldCell cell, WorldSimulation simulation)
+        private static int GetGlyph(WorldCell cell, TimeSpan animationTime)
         {
             if (cell is WaterSourceCell)
             {
-                var phase = (int)(simulation.AnimationTime.TotalMilliseconds / WaterSourceCell.ANIMATE_MS);
+                var phase = (int)(animationTime.TotalMilliseconds / WaterAnimationIntervalMilliseconds);
                 return (phase % 2 == 0) ? WaterSourceCell.GLYPH_WATER1 : WaterSourceCell.GLYPH_WATER2;
             }
 

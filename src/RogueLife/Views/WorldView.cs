@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using RogueLife.Rendering;
 using System;
+using System.Diagnostics;
 
 namespace RogueLife.Views
 {
@@ -19,9 +20,9 @@ namespace RogueLife.Views
         #region Fields
 
         private readonly WorldBitmapRenderer _renderer;
+        private readonly Stopwatch _animationClock = Stopwatch.StartNew();
         private bool _isSelecting;
         private bool _isPanning;
-        private bool _rightToggled;
         private Point _panStartPoint;
         private Vector _panStartOffset;
         private int _lastSelectedX = int.MinValue;
@@ -64,6 +65,7 @@ namespace RogueLife.Views
         public int LastVisibleCellCount => _renderer.LastVisibleCellCount;
 
         internal WorldSimulation Simulation { get; set; }
+        internal long? SelectedEntityId { get; set; }
 
         #endregion
 
@@ -88,7 +90,7 @@ namespace RogueLife.Views
             using (context.PushClip(new Rect(offset.X, offset.Y, viewportWidth, viewportHeight)))
             {
                 context.FillRectangle(Brushes.Black, new Rect(offset.X, offset.Y, viewportWidth, viewportHeight));
-                _renderer.Render(context, simulation, offset.X, offset.Y, viewportWidth, viewportHeight);
+                _renderer.Render(context, simulation, offset.X, offset.Y, viewportWidth, viewportHeight, SelectedEntityId, _animationClock.Elapsed);
             }
         }
 
@@ -152,16 +154,6 @@ namespace RogueLife.Views
                 SelectCell(point.Position);
                 e.Handled = true;
             }
-            else if (properties.IsRightButtonPressed)
-            {
-                if (!_rightToggled)
-                {
-                    ToggleAlgae(point.Position);
-                    _rightToggled = true;
-                }
-                e.Handled = true;
-            }
-
             Focus();
         }
 
@@ -195,7 +187,6 @@ namespace RogueLife.Views
 
             _isSelecting = false;
             _isPanning = false;
-            _rightToggled = false;
             e.Pointer.Capture(null);
         }
 
@@ -206,7 +197,6 @@ namespace RogueLife.Views
 
             _isSelecting = false;
             _isPanning = false;
-            _rightToggled = false;
         }
 
         private void SelectCell(Point point)
@@ -227,24 +217,6 @@ namespace RogueLife.Views
             _lastSelectedX = x;
             _lastSelectedY = y;
             CellSelected?.Invoke(this, new CellSelectedEventArgs(x, y));
-        }
-
-        private void ToggleAlgae(Point point)
-        {
-            var simulation = Simulation;
-            if (simulation == null)
-            {
-                return;
-            }
-
-            var x = (int)(point.X / CellWidth);
-            var y = (int)(point.Y / CellHeight);
-            var cell = simulation.Cells[x, y] as FloorWorldCell;
-            if (cell != null)
-            {
-                cell.AlgaeLevel = (cell.AlgaeLevel > 0) ? 0.0f : 1.0f;
-                InvalidateVisual();
-            }
         }
 
         private ScrollViewer GetScrollViewer()

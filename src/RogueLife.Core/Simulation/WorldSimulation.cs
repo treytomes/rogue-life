@@ -13,8 +13,8 @@ namespace RogueLife
     {
         #region Constants
 
-        private static readonly TimeSpan WorldDelta = TimeSpan.FromMinutes(1);
-        private static readonly TimeSpan AnimationDelta = TimeSpan.FromMilliseconds(100);
+        /// <summary>Gets the fixed world-time advance for each model tick.</summary>
+        public static TimeSpan TickDuration { get; } = TimeSpan.FromMinutes(1);
 
         #endregion
 
@@ -88,16 +88,6 @@ namespace RogueLife
         public EntityCollection Entities { get; }
         /// <summary>Gets cumulative reproduction event counts for this run.</summary>
         public ReproductionEventState ReproductionEvents { get; private set; } = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        /// <summary>Gets or sets the IsRunning value.</summary>
-        public bool IsRunning { get; set; } = true;
-        /// <summary>Gets or sets the IsStepping value.</summary>
-        public bool IsStepping { get; set; }
-
-        /// <summary>
-        /// Advances only when the simulation ticks, so animations freeze while paused.
-        /// </summary>
-        public TimeSpan AnimationTime { get; private set; } = TimeSpan.Zero;
-
         /// <summary>Gets or sets the TickCount value.</summary>
         public long TickCount { get; private set; }
 
@@ -119,7 +109,7 @@ namespace RogueLife
             }
 
             return new SimulationSaveState(WorldSettings.RulesVersion, generator, RunSeed,
-                Cells.Width, Cells.Height, TickCount, WorldTime.Ticks, AnimationTime.Ticks,
+                Cells.Width, Cells.Height, TickCount, WorldTime.Ticks,
                 runRandom.CaptureState(), cells,
                 Entities.OrderBy(entity => entity.Id).Select(entity => entity.CaptureSavedState()).ToArray(),
                 ReproductionEvents);
@@ -172,7 +162,6 @@ namespace RogueLife
             ReproductionEvents = state.ReproductionEvents;
             TickCount = state.TickCount;
             WorldTime = TimeSpan.FromTicks(state.WorldTimeTicks);
-            AnimationTime = TimeSpan.FromTicks(state.AnimationTimeTicks);
         }
 
         #endregion
@@ -231,8 +220,7 @@ namespace RogueLife
         {
             var start = Stopwatch.GetTimestamp();
 
-            WorldTime += WorldDelta;
-            AnimationTime += AnimationDelta;
+            WorldTime += TickDuration;
             TickCount++;
 
             WorldCellStateSnapshot snapshot = Cells.CaptureSnapshot();
@@ -262,7 +250,7 @@ namespace RogueLife
             // The priority order is rotated by tick; movement overlap remains allowed.
             foreach (EntityIntent intent in intents)
             {
-                intent.Entity.Resolve(intent, this, WorldDelta);
+                intent.Entity.Resolve(intent, this, TickDuration);
             }
 
             ResolveReproduction(entitiesAtTickStart);

@@ -32,11 +32,6 @@ namespace RogueLife
 
         #region Properties
 
-        /// <summary>
-        /// A UI hint that the entity is currently being inspected.
-        /// </summary>
-        public bool IsSelected { get; set; }
-
         // A high thirst multiplier makes the entity favor water like a duck.
 
         /// <summary>Gets or sets the HungerMultiplier value.</summary>

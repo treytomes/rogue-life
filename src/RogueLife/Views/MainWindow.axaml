@@ -8,6 +8,11 @@
         Title="{x:Static local:LifeAppSettings.WindowTitle}"
         Background="#101010">
   <DockPanel>
+    <TextBlock DockPanel.Dock="Bottom"
+               Text="{Binding RunInfoText}"
+               VerticalAlignment="Center"
+               Margin="8,4"
+               Opacity="0.75" />
     <StackPanel DockPanel.Dock="Top"
                 Orientation="Horizontal"
                 Spacing="8"

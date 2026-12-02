@@ -24,12 +24,14 @@ namespace RogueLife.ViewModels
         #region Fields
 
         private readonly DispatcherTimer _timer;
+        private readonly AppStartupSettings _startupSettings;
         private WorldCell _selectedCell;
         private Entity _selectedEntity;
         private bool _isRunning = true;
         private bool _isStepping;
         private string _timeText = "Time: 0 days, 0 hours, 0 minutes";
         private string _performanceText = "Tick: 0.0 ms  Render: 0.0 ms  Cells: 0";
+        private string _runInfoText;
         private string _cellHeader = "Cell Details";
         private string _algaeText = "Algae: 0";
         private string _temperatureText = "Temperature: 0C";
@@ -46,6 +48,7 @@ namespace RogueLife.ViewModels
         private string _entityIsChildText = "Is child? no";
         private string _entityStateText = "State:";
         private bool _hasSelectedEntity;
+        private long? _selectedEntityId;
 
         #endregion
 
@@ -55,6 +58,8 @@ namespace RogueLife.ViewModels
         public MainWindowViewModel(WorldSimulation simulation, AppStartupSettings startupSettings)
         {
             Simulation = simulation;
+            _startupSettings = startupSettings;
+            RunInfoText = FormatRunInfo();
 
             RunCommand = new DelegateCommand(Run, () => !IsRunning);
             PauseCommand = new DelegateCommand(Pause, () => IsRunning);
@@ -118,6 +123,20 @@ namespace RogueLife.ViewModels
         {
             get => _performanceText;
             private set => SetProperty(ref _performanceText, value);
+        }
+
+        /// <summary>Gets the active run metadata shown beside performance information.</summary>
+        public string RunInfoText
+        {
+            get => _runInfoText;
+            private set => SetProperty(ref _runInfoText, value);
+        }
+
+        /// <summary>Gets the currently selected entity identifier for rendering.</summary>
+        public long? SelectedEntityId
+        {
+            get => _selectedEntityId;
+            private set => SetProperty(ref _selectedEntityId, value);
         }
 
         /// <summary>Documents this simulation API member.</summary>
@@ -247,16 +266,8 @@ namespace RogueLife.ViewModels
         {
             _selectedCell = Simulation.Cells[x, y];
 
-            if (_selectedEntity != null)
-            {
-                _selectedEntity.IsSelected = false;
-            }
-
             _selectedEntity = Simulation.Entities.At(x, y);
-            if (_selectedEntity != null)
-            {
-                _selectedEntity.IsSelected = true;
-            }
+            SelectedEntityId = _selectedEntity?.Id;
 
             RefreshDetails();
             WorldUpdated?.Invoke(this, EventArgs.Empty);
@@ -282,10 +293,12 @@ namespace RogueLife.ViewModels
             Pause();
             SimulationSaveState state = await SimulationStateFile.LoadAsync(path);
             Simulation = WorldSimulation.FromSavedState(state);
-            Simulation.IsRunning = false;
+            IsRunning = false;
             _selectedCell = null;
             _selectedEntity = null;
+            SelectedEntityId = null;
             TimeText = FormatTime(Simulation.WorldTime);
+            RunInfoText = FormatRunInfo();
             RefreshDetails();
             SimulationReplaced?.Invoke(this, EventArgs.Empty);
             WorldUpdated?.Invoke(this, EventArgs.Empty);
@@ -298,14 +311,11 @@ namespace RogueLife.ViewModels
                 return;
             }
 
-            Simulation.IsRunning = true;
             IsRunning = true;
         }
 
         private void Pause()
         {
-            Simulation.IsRunning = false;
-            Simulation.IsStepping = false;
             _isStepping = false;
             IsRunning = false;
         }
@@ -318,7 +328,6 @@ namespace RogueLife.ViewModels
             }
 
             _isStepping = true;
-            Simulation.IsStepping = true;
         }
 
         private void OnTimerTick(object sender, EventArgs e)
@@ -330,9 +339,9 @@ namespace RogueLife.ViewModels
 
             Simulation.Tick();
             _isStepping = false;
-            Simulation.IsStepping = false;
 
             TimeText = FormatTime(Simulation.WorldTime);
+            RunInfoText = FormatRunInfo();
             RefreshDetails();
             WorldUpdated?.Invoke(this, EventArgs.Empty);
         }
@@ -342,6 +351,9 @@ namespace RogueLife.ViewModels
             var days = (int)time.TotalDays;
             return $"Time: {days} days, {time.Hours} hours, {time.Minutes} minutes";
         }
+
+        private string FormatRunInfo() =>
+            $"Seed: {Simulation.RunSeed} ({_startupSettings.SeedSource})  Rules: v{WorldSettings.RulesVersion}  Tick: {Simulation.TickCount}  World step: {WorldSimulation.TickDuration.TotalMinutes:g} min  UI cadence: {_startupSettings.TickIntervalMilliseconds} ms  World: {Simulation.Cells.Width}×{Simulation.Cells.Height}";
 
         private void RefreshDetails()
         {

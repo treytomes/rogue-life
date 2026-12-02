@@ -8,7 +8,6 @@ namespace RogueLife;
 /// <param name="WorldHeight">Saved world height in cells.</param>
 /// <param name="TickCount">Number of committed simulation ticks.</param>
 /// <param name="WorldTimeTicks">World clock time in TimeSpan ticks.</param>
-/// <param name="AnimationTimeTicks">Animation clock time in TimeSpan ticks.</param>
 /// <param name="RunRandom">State of the run-level random stream.</param>
 /// <param name="Cells">Cell state in stable coordinate order.</param>
 /// <param name="Entities">Entity state in stable ID order.</param>
@@ -21,7 +20,6 @@ public sealed record SimulationSaveState(
     int WorldHeight,
     long TickCount,
     long WorldTimeTicks,
-    long AnimationTimeTicks,
     Pcg32RandomState RunRandom,
     SavedCellState[] Cells,
     EntitySavedState[] Entities,

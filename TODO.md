@@ -198,14 +198,16 @@ explain why it changed.
 
 ## Phase 5: Keep the UI an observer
 
-- [ ] Keep rendering, selection, animation, and display formatting outside the
+- [x] Keep rendering, selection, animation, and display formatting outside the
   simulation rules; the same experiment should run without creating a window.
-- [ ] Display or export the run seed, model version, tick number, and experiment
+- [x] Display or export the run seed, model version, tick number, and experiment
   parameters alongside performance information.
-- [ ] Provide a way to pause, single-step, and inspect before/after state without
+- [x] Provide a way to pause, single-step, and inspect before/after state without
   changing simulation outcomes.
-- [ ] Separate simulation speed from world-time progression so rendering load or
+- [x] Separate simulation speed from world-time progression so rendering load or
   timer jitter cannot silently change an experiment.
+  Model ticks advance by an explicit fixed duration; the UI cadence only controls
+  wall-clock pacing and is shown separately in run information.
 
 ## Current review findings to resolve
 

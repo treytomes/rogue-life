@@ -8,9 +8,6 @@ namespace RogueLife
         public const int GLYPH_WATER1 = '~';
         /// <summary>Defines the GLYPH_WATER2 value.</summary>
         public const int GLYPH_WATER2 = 247;
-        /// <summary>Defines the ANIMATE_MS value.</summary>
-        public const int ANIMATE_MS = 500;
-
         /// <summary>Creates an instance of WaterSourceCell.</summary>
         public WaterSourceCell(int x, int y) : base(x, y)
         {
