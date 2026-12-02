@@ -2,6 +2,7 @@ namespace RogueLife.Harness.Simulation;
 
 internal sealed record RunManifestParameters(
     int TickDurationMinutes,
+    double FoundingAgeSpreadDays,
     float MinimumTemperature,
     float IdealTemperature,
     float MaximumTemperature,

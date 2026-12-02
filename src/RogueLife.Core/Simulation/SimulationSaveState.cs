@@ -8,6 +8,7 @@ namespace RogueLife;
 /// <param name="WorldHeight">Saved world height in cells.</param>
 /// <param name="TickCount">Number of committed simulation ticks.</param>
 /// <param name="WorldTimeTicks">World clock time in TimeSpan ticks.</param>
+/// <param name="TickDurationMinutes">World-time minutes represented by one model tick.</param>
 /// <param name="RunRandom">State of the run-level random stream.</param>
 /// <param name="Cells">Cell state in stable coordinate order.</param>
 /// <param name="Entities">Entity state in stable ID order.</param>
@@ -20,6 +21,7 @@ public sealed record SimulationSaveState(
     int WorldHeight,
     long TickCount,
     long WorldTimeTicks,
+    int TickDurationMinutes,
     Pcg32RandomState RunRandom,
     SavedCellState[] Cells,
     EntitySavedState[] Entities,
@@ -97,6 +99,7 @@ public sealed record SavedCellState(
 /// <param name="PregnancyDueWorldTimeTicks">Due time, or zero when not pregnant.</param>
 /// <param name="NextBirthAttemptWorldTimeTicks">Next due/deferred placement attempt, or zero when not pregnant.</param>
 /// <param name="ReproductionCooldownUntilWorldTimeTicks">Time until the post-birth cooldown ends.</param>
+/// <param name="LastConceptionAttemptAgeDay">Last adult-age day on which a conception attempt was processed, or -1.</param>
 /// <param name="LastMatingWorldDay">World-day index on which this entity last paired, or -1.</param>
 /// <param name="WanderChangeDirectionChance">Wander behavior's persisted random threshold.</param>
 public sealed record EntitySavedState(
@@ -125,5 +128,6 @@ public sealed record EntitySavedState(
     long PregnancyDueWorldTimeTicks,
     long NextBirthAttemptWorldTimeTicks,
     long ReproductionCooldownUntilWorldTimeTicks,
+    long LastConceptionAttemptAgeDay,
     long LastMatingWorldDay,
     float WanderChangeDirectionChance);

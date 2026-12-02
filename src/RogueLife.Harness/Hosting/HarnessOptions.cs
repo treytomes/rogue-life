@@ -17,7 +17,8 @@ internal sealed record HarnessOptions(
     string? SnapshotDirectory,
     int? SnapshotIntervalTicks,
     string? EnsembleSeeds,
-    string? PopulationSweep);
+    string? PopulationSweep,
+    int? TickDurationMinutes);
 
 internal enum SeedSource
 {
@@ -43,6 +44,7 @@ internal sealed record HarnessStartupSettings(
     int? InitialPopulation,
     int WorldWidth,
     int WorldHeight,
+    int TickDurationMinutes,
     string? SnapshotDirectory,
     int SnapshotIntervalTicks,
     ulong[]? EnsembleSeeds,

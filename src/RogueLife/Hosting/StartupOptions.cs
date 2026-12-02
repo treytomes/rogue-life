@@ -27,6 +27,7 @@ namespace RogueLife.Hosting
         ulong? Seed,
         SeedSource SeedSource,
         int TickIntervalMilliseconds,
+        int TickDurationMinutes,
         string LogLevel,
         string? ConfigurationFile);
 }

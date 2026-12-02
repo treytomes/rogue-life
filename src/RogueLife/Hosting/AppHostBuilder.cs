@@ -51,7 +51,10 @@ namespace RogueLife.Hosting
             builder.Services.AddSingleton(serviceProvider => new WorldSimulation(
                 serviceProvider.GetRequiredService<WorldGenerator>(),
                 serviceProvider.GetRequiredService<IRandom>(),
-                startupSettings.Seed!.Value));
+                startupSettings.Seed!.Value,
+                WorldSettings.WorldWidth,
+                WorldSettings.WorldHeight,
+                startupSettings.TickDurationMinutes));
             builder.Services.AddSingleton<MainWindowViewModel>();
             builder.Services.AddSingleton(serviceProvider =>
                 new MainWindow(serviceProvider.GetRequiredService<MainWindowViewModel>()));
@@ -149,8 +152,18 @@ namespace RogueLife.Hosting
                 }
             }
 
+            int tickDurationMinutes = 1;
+            if (configuration["Simulation:TickDurationMinutes"] is string configuredDuration)
+            {
+                if (!int.TryParse(configuredDuration, NumberStyles.Integer, CultureInfo.InvariantCulture, out tickDurationMinutes)
+                    || tickDurationMinutes is < 1 or > 60)
+                {
+                    throw new FormatException("Simulation:TickDurationMinutes must be from 1 through 60.");
+                }
+            }
+
             string logLevel = options.LogLevel ?? configuration["Serilog:MinimumLevel"] ?? "Information";
-            return new AppStartupSettings(seed, seedSource, tickInterval, logLevel, configFile);
+            return new AppStartupSettings(seed, seedSource, tickInterval, tickDurationMinutes, logLevel, configFile);
         }
     }
 }

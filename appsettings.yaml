@@ -4,9 +4,11 @@ Simulation:
   # Default run seed. The command-line --seed wins; when neither is supplied a
   # random seed is generated and reported in the run summary and logs.
   Seed: 1
+  # World-time minutes represented by each model tick (1-60). Independent of UI pacing.
+  TickDurationMinutes: 1
 
 Runtime:
-  # Wall-clock delay between UI-driven model ticks. Each tick remains one simulated minute.
+  # Wall-clock delay between UI-driven model ticks. Does not change model tick duration.
   TickIntervalMilliseconds: 100
 
 Serilog:
@@ -19,6 +21,7 @@ Serilog:
 Harness:
   # A short default keeps a manual headless invocation quick; pass --ticks for longer runs.
   Ticks: 1
+  TickDurationMinutes: 1
   Generator: cavern
   # Population preset: baseline (seeded 50-99), sparse (10), or dense (200).
   Scenario: baseline
@@ -26,9 +29,9 @@ Harness:
   # InitialPopulation: 75
   WorldWidth: 256
   WorldHeight: 256
-  # Population metrics are opt-in via --metrics-path; default snapshots are daily.
+  # Population metrics are opt-in via --metrics-path; intervals count outer model ticks.
   MetricsIntervalTicks: 1440
-  # Saved-state snapshots are opt-in via --snapshot-directory.
+  # Saved-state snapshots are opt-in via --snapshot-directory; intervals count outer model ticks.
   SnapshotIntervalTicks: 1440
   # Optional ensemble example; a population sweep requires ensemble seeds.
   # EnsembleSeeds: 1,2,3

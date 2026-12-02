@@ -168,6 +168,13 @@ namespace RogueLife
         /// </summary>
         public float Thirst { get; set; }
 
+        internal void SetFoundingAge(TimeSpan age)
+        {
+            if (age < TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(age));
+            Age = age;
+        }
+
         /// <summary>Gets or sets the BabyGlyph value.</summary>
         public int BabyGlyph { get; protected set; }
         /// <summary>Gets or sets the AdultGlyph value.</summary>
@@ -203,6 +210,7 @@ namespace RogueLife
         internal long PregnancyDueWorldTimeTicks { get; set; }
         internal long NextBirthAttemptWorldTimeTicks { get; set; }
         internal long ReproductionCooldownUntilWorldTimeTicks { get; set; }
+        internal long LastConceptionAttemptAgeDay { get; set; } = -1;
         internal long LastMatingWorldDay { get; set; } = -1;
 
         internal bool IsFemaleReproductionReady(long worldTimeTicks) =>
@@ -224,6 +232,7 @@ namespace RogueLife
             PregnancyDueWorldTimeTicks = state.PregnancyDueWorldTimeTicks;
             NextBirthAttemptWorldTimeTicks = state.NextBirthAttemptWorldTimeTicks;
             ReproductionCooldownUntilWorldTimeTicks = state.ReproductionCooldownUntilWorldTimeTicks;
+            LastConceptionAttemptAgeDay = state.LastConceptionAttemptAgeDay;
             LastMatingWorldDay = state.LastMatingWorldDay;
             Metabolism = state.Metabolism;
             BasePerception = state.BasePerception;
@@ -270,7 +279,7 @@ namespace RogueLife
                 RangeOfSightMultiplier, RangeOfSmellMultiplier, random.CaptureState(),
                 lastDeathCheckTicks, activeBehaviorIndex, PregnancyDueWorldTimeTicks,
                 NextBirthAttemptWorldTimeTicks, ReproductionCooldownUntilWorldTimeTicks,
-                LastMatingWorldDay, wanderChangeDirectionChance);
+                LastConceptionAttemptAgeDay, LastMatingWorldDay, wanderChangeDirectionChance);
         }
 
         /// <summary>Documents this simulation API member.</summary>
@@ -356,8 +365,9 @@ namespace RogueLife
             ResolveAction(intent, world);
 
             Age += worldDelta;
-            Hunger = Math.Clamp(Hunger + Metabolism * HungerMultiplier, 0.0f, 1.0f);
-            Thirst = Math.Clamp(Thirst + Metabolism * ThirstMultiplier, 0.0f, 1.0f);
+            float elapsedMinutes = (float)worldDelta.TotalMinutes;
+            Hunger = Math.Clamp(Hunger + Metabolism * HungerMultiplier * elapsedMinutes, 0.0f, 1.0f);
+            Thirst = Math.Clamp(Thirst + Metabolism * ThirstMultiplier * elapsedMinutes, 0.0f, 1.0f);
 
             WorldCell currentCell = world.Cells[(int)Position.X, (int)Position.Y];
             float movementSpeed = currentCell?.MovementSpeedMultiplier ?? 0;

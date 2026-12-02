@@ -353,7 +353,7 @@ namespace RogueLife.ViewModels
         }
 
         private string FormatRunInfo() =>
-            $"Seed: {Simulation.RunSeed} ({_startupSettings.SeedSource})  Rules: v{WorldSettings.RulesVersion}  Tick: {Simulation.TickCount}  World step: {WorldSimulation.TickDuration.TotalMinutes:g} min  UI cadence: {_startupSettings.TickIntervalMilliseconds} ms  World: {Simulation.Cells.Width}×{Simulation.Cells.Height}";
+            $"Seed: {Simulation.RunSeed} ({_startupSettings.SeedSource})  Rules: v{WorldSettings.RulesVersion}  Tick: {Simulation.TickCount}  Step: {Simulation.TickDuration.TotalMinutes:g} min  UI: {_startupSettings.TickIntervalMilliseconds} ms  Founding ages: 0–{WorldSimulation.FoundingAgeSpread.TotalDays:g} d  World: {Simulation.Cells.Width}×{Simulation.Cells.Height}";
 
         private void RefreshDetails()
         {

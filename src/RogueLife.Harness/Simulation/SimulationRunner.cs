@@ -91,7 +91,7 @@ internal sealed class SimulationRunner(
         {
             WorldGenerator generator = HarnessHostBuilder.CreateGenerator(settings);
             var replay = new WorldSimulation(generator, new Pcg32Random(settings.Seed!.Value), settings.Seed.Value,
-                settings.WorldWidth, settings.WorldHeight);
+                settings.WorldWidth, settings.WorldHeight, settings.TickDurationMinutes);
             for (int i = 0; i < settings.Ticks; i++) replay.Tick();
             string replayHash = SimulationStateHasher.Compute(replay, settings);
             replayMatched = CryptographicOperations.FixedTimeEquals(
@@ -108,7 +108,7 @@ internal sealed class SimulationRunner(
             WorldGenerator checkpointGenerator = HarnessHostBuilder.CreateGenerator(settings);
             var checkpointRun = new WorldSimulation(
                 checkpointGenerator, new Pcg32Random(settings.Seed!.Value), settings.Seed.Value,
-                settings.WorldWidth, settings.WorldHeight);
+                settings.WorldWidth, settings.WorldHeight, settings.TickDurationMinutes);
             int checkpointTick = settings.Ticks / 2;
             for (int i = 0; i < checkpointTick; i++) checkpointRun.Tick();
 
@@ -164,7 +164,8 @@ internal sealed class SimulationRunner(
                     new Pcg32Random(seed),
                     seed,
                     settings.WorldWidth,
-                    settings.WorldHeight);
+                    settings.WorldHeight,
+                    settings.TickDurationMinutes);
                 RunSummary summary = new SimulationRunner(replicateSimulation, replicateSettings, logger).RunSingle();
                 replicates.Add(new EnsembleReplicateResult(
                     seed,
@@ -172,6 +173,9 @@ internal sealed class SimulationRunner(
                     summary.LivingEntityCount,
                     summary.ReproductionEvents.Births,
                     summary.AlgaeBiomass,
+                    summary.CumulativeAlgaeIntake,
+                    summary.DeathsByCause,
+                    summary.ReproductionEvents,
                     summary.ExtinctionTick,
                     summary.InitialStateHash,
                     summary.StateHash));
@@ -199,7 +203,7 @@ internal sealed class SimulationRunner(
             "PCG32",
             revision,
             workingTreeDirty,
-            CreateRunManifestParameters(),
+            CreateRunManifestParameters(settings),
             seeds,
             groups.ToArray());
     }
@@ -310,6 +314,7 @@ internal sealed class SimulationRunner(
             _cumulativeWaterIntake,
             simulation.ReproductionEvents);
         writer.WriteLine(JsonSerializer.Serialize(metrics));
+        writer.Flush();
     }
 
     private void RecordExtinctionIfNeeded()
@@ -431,10 +436,11 @@ internal sealed class SimulationRunner(
         }
 
         long[] firstTickPriorityIds = simulation.Entities.InPriorityOrder(0).Select(entity => entity.Id).ToArray();
-        long[] secondTickPriorityIds = simulation.Entities.InPriorityOrder(1).Select(entity => entity.Id).ToArray();
+        long[] secondTickPriorityIds = simulation.Entities.InPriorityOrder(settings.TickDurationMinutes).Select(entity => entity.Id).ToArray();
+        int secondTickStart = entityIds.Length == 0 ? 0 : settings.TickDurationMinutes % entityIds.Length;
         long[] expectedSecondTickIds = entityIds.Length == 0
             ? Array.Empty<long>()
-            : entityIds.Skip(1).Concat(entityIds.Take(1)).ToArray();
+            : entityIds.Skip(secondTickStart).Concat(entityIds.Take(secondTickStart)).ToArray();
         if (!firstTickPriorityIds.SequenceEqual(entityIds) || !secondTickPriorityIds.SequenceEqual(expectedSecondTickIds))
         {
             throw new InvalidOperationException("Entity tick priority does not follow the expected stable-ID rotation.");
@@ -466,7 +472,7 @@ internal sealed class SimulationRunner(
             "PCG32",
             revision,
             workingTreeDirty,
-            CreateRunManifestParameters(),
+            CreateRunManifestParameters(settings),
             initialStateHash,
             settings.SnapshotDirectory,
             settings.SnapshotDirectory is null ? null : settings.SnapshotIntervalTicks,
@@ -504,12 +510,13 @@ internal sealed class SimulationRunner(
             simulation.ReproductionEvents);
     }
 
-    private static RunManifestParameters CreateRunManifestParameters()
+    private static RunManifestParameters CreateRunManifestParameters(HarnessStartupSettings settings)
     {
         var oink = new OinkEntity(0, 0, new Pcg32Random(1), Gender.Female);
         DeathByOldAgeBehavior oldAge = oink.Behaviors.OfType<DeathByOldAgeBehavior>().Single();
         return new RunManifestParameters(
-            1,
+            settings.TickDurationMinutes,
+            WorldSimulation.FoundingAgeSpread.TotalDays,
             WorldSettings.MinimumTemperature,
             WorldSettings.IdealTemperature,
             WorldSettings.MaximumTemperature,

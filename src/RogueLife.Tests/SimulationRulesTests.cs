@@ -113,6 +113,48 @@ public sealed class SimulationRulesTests
             JsonSerializer.Serialize(restored.CaptureState("test")));
     }
 
+    [Fact]
+    public void ConfiguredTickBatchesTheSameMinuteStepsAndPersistsDuration()
+    {
+        const ulong seed = 29;
+        var minuteSimulation = new WorldSimulation(new TestWorldGenerator(placeOink: true), new Pcg32Random(seed), seed);
+        var batchedSimulation = new WorldSimulation(new TestWorldGenerator(placeOink: true), new Pcg32Random(seed), seed,
+            WorldSettings.WorldWidth, WorldSettings.WorldHeight, tickDurationMinutes: 3);
+
+        for (int minute = 0; minute < 3; minute++) minuteSimulation.Tick();
+        batchedSimulation.Tick();
+
+        Assert.Equal(minuteSimulation.WorldTime, batchedSimulation.WorldTime);
+        Assert.Equal(3, batchedSimulation.TickDuration.TotalMinutes);
+        Assert.Equal(1, batchedSimulation.TickCount);
+        SimulationSaveState minuteState = minuteSimulation.CaptureState("test") with
+        {
+            TickCount = 0,
+            TickDurationMinutes = 3,
+        };
+        SimulationSaveState batchedState = batchedSimulation.CaptureState("test") with { TickCount = 0 };
+        Assert.Equal(JsonSerializer.Serialize(minuteState), JsonSerializer.Serialize(batchedState));
+        SimulationSaveState saved = batchedSimulation.CaptureState("test");
+        Assert.Equal(3, saved.TickDurationMinutes);
+        var restored = new WorldSimulation(new TestWorldGenerator(placeOink: true), new Pcg32Random(seed), seed,
+            WorldSettings.WorldWidth, WorldSettings.WorldHeight, tickDurationMinutes: saved.TickDurationMinutes);
+        restored.RestoreState(saved, "test");
+        Assert.Equal(batchedSimulation.TickDuration, restored.TickDuration);
+    }
+
+    [Fact]
+    public void FoundingPopulationGetsReproducibleStaggeredAges()
+    {
+        const ulong seed = 71;
+        var first = new WorldSimulation(new FoundingCohortGenerator(), new Pcg32Random(seed), seed);
+        var second = new WorldSimulation(new FoundingCohortGenerator(), new Pcg32Random(seed), seed);
+        TimeSpan[] ages = first.Entities.Select(entity => entity.Age).ToArray();
+
+        Assert.Equal(ages, second.Entities.Select(entity => entity.Age));
+        Assert.All(ages, age => Assert.True(age >= TimeSpan.Zero && age < WorldSimulation.FoundingAgeSpread));
+        Assert.True(ages.Min() < ages.Max());
+    }
+
     private static WorldSimulation CreateSimulation(WorldGenerator generator)
     {
         const ulong seed = 4815162342;
@@ -188,5 +230,18 @@ public sealed class SimulationRulesTests
         public double NextDouble() => value;
         public int NextInt(int maxExclusive) => 0;
         public double NextGaussian() => 0;
+    }
+
+    private sealed class FoundingCohortGenerator : WorldGenerator
+    {
+        public override void BuildWorld(IWorldState world)
+        {
+            for (int x = 1; x <= 12; x++) world.Cells[x, 10] = new FloorWorldCell(x, 10);
+        }
+
+        public override void PlaceEntities(IWorldState world)
+        {
+            for (int x = 1; x <= 12; x++) world.Entities.Add(new OinkEntity(x, 10, world.Random));
+        }
     }
 }

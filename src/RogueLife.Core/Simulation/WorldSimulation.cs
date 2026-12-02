@@ -13,8 +13,10 @@ namespace RogueLife
     {
         #region Constants
 
-        /// <summary>Gets the fixed world-time advance for each model tick.</summary>
-        public static TimeSpan TickDuration { get; } = TimeSpan.FromMinutes(1);
+        private const int MaximumTickDurationMinutes = 60;
+        private static readonly TimeSpan BaseStep = TimeSpan.FromMinutes(1);
+        /// <summary>Maximum seeded age spread assigned to founding entities.</summary>
+        public static TimeSpan FoundingAgeSpread { get; } = TimeSpan.FromDays(12);
 
         #endregion
 
@@ -25,7 +27,7 @@ namespace RogueLife
         /// <param name="random">Run-owned random source.</param>
         /// <param name="runSeed">Seed identifying the run.</param>
         public WorldSimulation(WorldGenerator generator, IRandom random, ulong runSeed)
-            : this(generator, random, runSeed, WorldSettings.WorldWidth, WorldSettings.WorldHeight)
+            : this(generator, random, runSeed, WorldSettings.WorldWidth, WorldSettings.WorldHeight, 1)
         {
         }
 
@@ -35,24 +37,30 @@ namespace RogueLife
         /// <param name="runSeed">Seed identifying the run.</param>
         /// <param name="width">World width in cells.</param>
         /// <param name="height">World height in cells.</param>
+        /// <param name="tickDurationMinutes">World-time minutes advanced by each model tick (1-60).</param>
         public WorldSimulation(
             WorldGenerator generator,
             IRandom random,
             ulong runSeed,
             int width,
-            int height)
+            int height,
+            int tickDurationMinutes = 1)
         {
             if (width < 3 || width > 2048)
                 throw new ArgumentOutOfRangeException(nameof(width), "World width must be from 3 through 2048 cells.");
             if (height < 3 || height > 2048)
                 throw new ArgumentOutOfRangeException(nameof(height), "World height must be from 3 through 2048 cells.");
+            if (tickDurationMinutes is < 1 or > MaximumTickDurationMinutes)
+                throw new ArgumentOutOfRangeException(nameof(tickDurationMinutes), "Tick duration must be from 1 through 60 minutes.");
 
             Random = random ?? throw new ArgumentNullException(nameof(random));
             RunSeed = runSeed;
+            TickDuration = TimeSpan.FromMinutes(tickDurationMinutes);
             Cells = new WorldCellCollection(width, height);
             Entities = new EntityCollection();
 
             generator.Generate(this);
+            StaggerFoundingAges();
             InitializeComponentRandomStreams();
         }
 
@@ -60,6 +68,8 @@ namespace RogueLife
         public static WorldSimulation FromSavedState(SimulationSaveState state)
         {
             ArgumentNullException.ThrowIfNull(state);
+            if (state.TickDurationMinutes is < 1 or > MaximumTickDurationMinutes)
+                throw new InvalidDataException("Saved tick duration must be from 1 through 60 minutes.");
             WorldGenerator generator = state.Generator switch
             {
                 "cavern" => new CavernGenerator(),
@@ -67,7 +77,8 @@ namespace RogueLife
                 _ => throw new InvalidDataException($"Unsupported saved generator '{state.Generator}'."),
             };
             var simulation = new WorldSimulation(
-                generator, new Pcg32Random(state.RunSeed), state.RunSeed, state.WorldWidth, state.WorldHeight);
+                generator, new Pcg32Random(state.RunSeed), state.RunSeed, state.WorldWidth, state.WorldHeight,
+                state.TickDurationMinutes);
             simulation.RestoreState(state, state.Generator);
             return simulation;
         }
@@ -84,6 +95,8 @@ namespace RogueLife
         public IRandom Random { get; }
         /// <summary>Gets the RunSeed value.</summary>
         public ulong RunSeed { get; }
+        /// <summary>Gets the world-time duration represented by one model tick.</summary>
+        public TimeSpan TickDuration { get; }
         /// <summary>Gets the Entities value.</summary>
         public EntityCollection Entities { get; }
         /// <summary>Gets cumulative reproduction event counts for this run.</summary>
@@ -110,6 +123,7 @@ namespace RogueLife
 
             return new SimulationSaveState(WorldSettings.RulesVersion, generator, RunSeed,
                 Cells.Width, Cells.Height, TickCount, WorldTime.Ticks,
+                checked((int)TickDuration.TotalMinutes),
                 runRandom.CaptureState(), cells,
                 Entities.OrderBy(entity => entity.Id).Select(entity => entity.CaptureSavedState()).ToArray(),
                 ReproductionEvents);
@@ -122,8 +136,9 @@ namespace RogueLife
             if (state.RulesVersion != WorldSettings.RulesVersion)
                 throw new InvalidDataException($"Save uses rules version {state.RulesVersion}; this build supports {WorldSettings.RulesVersion}.");
             if (state.Generator != generator || state.RunSeed != RunSeed
-                || state.WorldWidth != Cells.Width || state.WorldHeight != Cells.Height)
-                throw new InvalidDataException("Save configuration does not match this simulation's generator, seed, or world dimensions.");
+                || state.WorldWidth != Cells.Width || state.WorldHeight != Cells.Height
+                || state.TickDurationMinutes != TickDuration.TotalMinutes)
+                throw new InvalidDataException("Save configuration does not match this simulation's generator, seed, dimensions, or tick duration.");
             if (state.Cells.Length != Cells.Width * Cells.Height || state.ReproductionEvents == null)
                 throw new InvalidDataException("Save topology or reproduction state is invalid.");
 
@@ -198,6 +213,14 @@ namespace RogueLife
             }
         }
 
+        private void StaggerFoundingAges()
+        {
+            foreach (Entity entity in Entities)
+            {
+                entity.SetFoundingAge(TimeSpan.FromTicks((long)(Random.NextDouble() * FoundingAgeSpread.Ticks)));
+            }
+        }
+
         private static IRandom CreateComponentRandom(ulong seed, ulong domain, ulong identity)
         {
             ulong componentSeed = Mix(seed ^ domain ^ identity);
@@ -215,13 +238,25 @@ namespace RogueLife
             value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
             return value ^ (value >> 31);
         }
-        /// <summary>Advances the world by one simulation tick.</summary>
+        /// <summary>Advances the world by the configured duration in one outer simulation tick.</summary>
         public void Tick()
         {
             var start = Stopwatch.GetTimestamp();
 
-            WorldTime += TickDuration;
+            int internalSteps = checked((int)TickDuration.TotalMinutes);
+            for (int step = 0; step < internalSteps; step++)
+            {
+                AdvanceOneMinute();
+            }
             TickCount++;
+
+            LastTickDuration = Stopwatch.GetElapsedTime(start);
+        }
+
+        private void AdvanceOneMinute()
+        {
+            long minuteIndex = (long)WorldTime.TotalMinutes;
+            WorldTime += BaseStep;
 
             WorldCellStateSnapshot snapshot = Cells.CaptureSnapshot();
             WorldCellNextState[,] nextCellStates = new WorldCellNextState[Cells.Width, Cells.Height];
@@ -238,7 +273,7 @@ namespace RogueLife
             });
             Cells.Commit(nextCellStates);
             Entity[] entitiesAtTickStart = Entities.ToArray();
-            Entity[] priorityOrder = Entities.InPriorityOrder(TickCount - 1).ToArray();
+            Entity[] priorityOrder = Entities.InPriorityOrder(minuteIndex).ToArray();
             var entitySnapshot = new EntityDecisionSnapshot(Cells.CaptureSnapshot(), Entities, WorldTime.Ticks);
             EntityIntent[] intents = new EntityIntent[priorityOrder.Length];
             for (int index = 0; index < priorityOrder.Length; index++)
@@ -247,18 +282,16 @@ namespace RogueLife
             }
 
             // Resolve all effects only after every entity has decided from the same snapshot.
-            // The priority order is rotated by tick; movement overlap remains allowed.
+            // The priority order is rotated by simulated minute; movement overlap remains allowed.
             foreach (EntityIntent intent in intents)
             {
-                intent.Entity.Resolve(intent, this, TickDuration);
+                intent.Entity.Resolve(intent, this, BaseStep);
             }
 
-            ResolveReproduction(entitiesAtTickStart);
-
-            LastTickDuration = Stopwatch.GetElapsedTime(start);
+            ResolveReproduction(entitiesAtTickStart, minuteIndex);
         }
 
-        internal void ResolveReproduction(Entity[] entitiesAtTickStart)
+        internal void ResolveReproduction(Entity[] entitiesAtTickStart, long minuteIndex = -1)
         {
             long currentWorldDay = WorldTime.Ticks / ReproductionRules.Day.Ticks;
             OinkEntity[] oinks = entitiesAtTickStart.OfType<OinkEntity>().ToArray();
@@ -312,7 +345,7 @@ namespace RogueLife
                 .ToArray();
             OinkEntity[] eligibleMales = livingMatureMales.Where(IsEligible).ToArray();
             IEnumerable<OinkEntity> femalePriority = Entities
-                .InPriorityOrder(TickCount - 1)
+                .InPriorityOrder(minuteIndex >= 0 ? minuteIndex : (long)WorldTime.TotalMinutes - 1)
                 .OfType<OinkEntity>()
                 .Where(entity => entity.Gender == Gender.Female && oinks.Contains(entity));
 
@@ -438,7 +471,15 @@ namespace RogueLife
         private static bool IsDailyAttempt(OinkEntity female)
         {
             long adultAgeTicks = female.Age.Ticks - female.MaturityAge.Ticks;
-            return adultAgeTicks >= 0 && adultAgeTicks % ReproductionRules.Day.Ticks == 0;
+            if (adultAgeTicks < 0)
+                return false;
+
+            long adultAgeDay = adultAgeTicks / ReproductionRules.Day.Ticks;
+            if (adultAgeDay <= female.LastConceptionAttemptAgeDay)
+                return false;
+
+            female.LastConceptionAttemptAgeDay = adultAgeDay;
+            return true;
         }
 
         private Vector2? FindBirthPosition(Vector2 motherPosition)

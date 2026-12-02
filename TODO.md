@@ -206,7 +206,7 @@ explain why it changed.
   changing simulation outcomes.
 - [x] Separate simulation speed from world-time progression so rendering load or
   timer jitter cannot silently change an experiment.
-  Model ticks advance by an explicit fixed duration; the UI cadence only controls
+  Model ticks advance by an independently selected duration; the UI cadence controls
   wall-clock pacing and is shown separately in run information.
 
 ## Current review findings to resolve
@@ -221,21 +221,32 @@ explain why it changed.
   0.001 degrees, preventing overshoot and oscillation.
 - [x] Version 1 remains birth-free. Version 2 implements the agreed population
   reproduction rules; see `MODEL_SPEC.md`.
-- [ ] UI cadence currently advances world time by one minute per timer tick;
-  experiments need an explicit, independently controlled tick duration.
-- [x] Verify the conception curve against Oink lifespan. Age 12 days begins
-  probabilistic old-age mortality; it is not a hard lifespan. Mortality reaches
-  certainty at age 24, so the conception curve's age-14.4 peak and decline
-  branch are reachable. Daily conception attempts sample the curve at daily age
-  intervals, so the peak is approximated by the nearest attempt ages.
-- [ ] The founding cohort is generated at age zero, so the entire starting
-  population reaches the age-12 mortality wall together and produces a
-  synchronized crash. Consider staggered initial ages.
-- [ ] Two fixed seeds (1 and 2) over 30 days: mate attraction removed the
-  zero-birth extinction (65 and 37 births, against none before), but both
-  populations peaked mid-run and were still declining at day 30. Long-horizon
-  stability is unresolved, and the world may also impose a carrying capacity
-  through algae depletion.
+- [x] Decouple UI cadence from world-time progression with an explicit,
+  independently selected model tick duration.
+- `Simulation:TickDurationMinutes` (or harness `--tick-duration-minutes`) now
+  selects 1-60 one-minute model steps per outer tick, persists with saves, and
+  appears in run metadata. UI cadence controls only wall-clock pacing.
+- [x] Verify the conception curve against Oink lifespan. Old-age checks begin at
+  age 12 with zero death probability; the first positive risk is at age 13.
+  Mortality reaches certainty at age 24, so the conception curve's age-14.4
+  peak and decline branch are reachable. Daily conception attempts sample the
+  curve at daily age intervals, so the peak is approximated by the nearest
+  attempt ages.
+- [x] The founding cohort used to start at age zero, grouping old-age checks and
+  mortality. Founding ages are now seeded uniformly across 0-12 days; the spread
+  is included in the run manifest.
+- [x] Measure long-horizon baseline stability and resource limits after fixing
+  the staggered-age conception schedule. At day 30, v4 seeds 1 and 2 had 8 and
+  6 living Oinks from starts of 75 and 54, with 46 and 25 births. Seed 1 went
+  extinct at tick 82,723 (about day 57.4); it had 49 births, 96 old-age deaths,
+  28 starvation deaths, and 8,418 algae biomass. The population is unsustainable
+  under the current rules, with old-age mortality the largest measured cause;
+  algae depletion is not sufficient to explain extinction. Ensemble summaries
+  now include death causes, algae intake, and reproduction counters.
+- [ ] Set a population-stability target and agree on the next model change.
+  The v4 founding-age spread works, but recruitment does not replace mortality.
+  Any change to lifespan, mortality, conception, or resource access needs an
+  explicit model decision before it is tuned against this baseline.
 
 
 

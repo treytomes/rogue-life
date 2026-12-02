@@ -6,6 +6,9 @@ internal sealed record EnsembleReplicateResult(
     int LivingPopulation,
     long Births,
     double AlgaeBiomass,
+    double CumulativeAlgaeIntake,
+    DeathCauseMetrics DeathsByCause,
+    ReproductionEventState ReproductionEvents,
     long? ExtinctionTick,
     string InitialStateHash,
     string StateHash);

@@ -44,7 +44,8 @@ internal static class HarnessHostBuilder
             serviceProvider.GetRequiredService<IRandom>(),
             settings.Seed!.Value,
             settings.WorldWidth,
-            settings.WorldHeight));
+            settings.WorldHeight,
+            settings.TickDurationMinutes));
         builder.Services.AddSingleton<SimulationRunner>();
 
         return builder.Build();
@@ -53,6 +54,13 @@ internal static class HarnessHostBuilder
     private static HarnessStartupSettings ResolveSettings(HarnessOptions options, IConfiguration configuration, string? configFile)
     {
         int ticks = options.Ticks ?? ParseInt(configuration["Harness:Ticks"], defaultValue: 1, "Harness:Ticks");
+        int tickDurationMinutes = options.TickDurationMinutes
+            ?? ParseInt(configuration["Harness:TickDurationMinutes"], defaultValue: 1, "Harness:TickDurationMinutes");
+        if (tickDurationMinutes is < 1 or > 60)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), tickDurationMinutes,
+                "Tick duration must be from 1 through 60 minutes.");
+        }
         int metricsIntervalTicks = options.MetricsIntervalTicks
             ?? ParseInt(configuration["Harness:MetricsIntervalTicks"], defaultValue: 1440, "Harness:MetricsIntervalTicks");
         if (metricsIntervalTicks < 1)
@@ -173,7 +181,7 @@ internal static class HarnessHostBuilder
         string logLevel = options.LogLevel ?? configuration["Serilog:MinimumLevel"] ?? "Information";
         return new HarnessStartupSettings(ticks, seed, seedSource, generator, logLevel, configFile,
             options.VerifyReplay, options.VerifySaveLoad, options.MetricsPath, metricsIntervalTicks,
-            scenario, initialPopulation, worldWidth, worldHeight, snapshotDirectory, snapshotIntervalTicks,
+            scenario, initialPopulation, worldWidth, worldHeight, tickDurationMinutes, snapshotDirectory, snapshotIntervalTicks,
             ensembleSeeds, populationSweep);
     }
 

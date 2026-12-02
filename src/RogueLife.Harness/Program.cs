@@ -14,6 +14,10 @@ internal static class Program
         {
             Description = "Number of simulation ticks to run. Overrides Harness:Ticks in appsettings.yaml.",
         };
+        Option<int?> tickDurationOption = new("--tick-duration-minutes")
+        {
+            Description = "World-time minutes advanced by each model tick (1-60). Overrides Harness:TickDurationMinutes.",
+        };
         Option<ulong?> seedOption = new("--seed", "-s")
         {
             Description = "Simulation RNG seed. Overrides Simulation:Seed in appsettings.yaml.",
@@ -82,6 +86,7 @@ internal static class Program
         RootCommand root = new("Headless RogueLife simulation runner.")
         {
             ticksOption,
+            tickDurationOption,
             seedOption,
             generatorOption,
             configOption,
@@ -119,7 +124,8 @@ internal static class Program
                 parseResult.GetValue(snapshotDirectoryOption),
                 parseResult.GetValue(snapshotIntervalOption),
                 parseResult.GetValue(ensembleSeedsOption),
-                parseResult.GetValue(populationSweepOption));
+                parseResult.GetValue(populationSweepOption),
+                parseResult.GetValue(tickDurationOption));
 
             using IHost host = HarnessHostBuilder.Build(options);
             host.Start();

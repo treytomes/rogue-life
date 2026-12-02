@@ -16,6 +16,9 @@ rules remain marked inline and in `TODO.md`.
 - **Random seed:** accepted per run from the command line or configuration, generated
   randomly when neither is supplied, and recorded with its source in the run
   summary and saved state.
+- **Founding ages:** generator-created entities receive a seeded uniform age
+  from zero inclusive to 12 days exclusive. Runtime births still start at age
+  zero. The 12-day spread is recorded in the run manifest.
 - **Determinism:** required for a fixed rules version, seed, parameters, and
   tick count.
 - **State invariants:** **approved.** Algae, humidity, hunger, and thirst are
@@ -133,24 +136,26 @@ snapshot outputs are disabled in ensemble mode to avoid path collisions.
 
 - The active world is 256 by 256 cells. `CavernGenerator` is active; a spacious
   generator exists as an alternate.
-- `WorldSimulation.Tick()` advances `WorldTime` by one minute and
-  `AnimationTime` by 100 milliseconds. The Avalonia timer requests a tick every
-  `Runtime:TickIntervalMilliseconds` (100 ms by default), so at the default pace
-  the world advances ten simulated minutes per wall-clock second; this is
-  pacing, not the model's time step.
+- `WorldSimulation.Tick()` advances by the configured `TickDurationMinutes`
+  (1 by default, allowed range 1-60). Each outer tick executes that many exact
+  one-minute model steps, preserving the same per-minute rules. The Avalonia
+  timer requests outer ticks every `Runtime:TickIntervalMilliseconds` (100 ms by
+  default); this wall-clock pacing is independent of model time. The harness
+  accepts `--tick-duration-minutes` and records the value in its manifest.
 - A tick captures one cell snapshot, calculates every next cell state from it in
   parallel, commits the next state together, then lets every entity decide from
   one shared snapshot before resolving intents sequentially in rotating
   stable-ID order. Given a fixed seed the result is reproducible; the harness
   proves it with a replay hash check and a save/load continuation check.
 - `TickCount` starts at zero and increments once per call. Saved state carries
-  `WorldSettings.RulesVersion` (currently 3), and a save whose version does not
+  `WorldSettings.RulesVersion` (currently 4), and a save whose version does not
   match the running build is rejected rather than continued.
 
 ## Agreed tick schedule
 
-1. Advance `TickCount` and `WorldTime` by one tick. Time-dependent cell forcing
-   uses this advanced timestamp.
+1. For each one-minute internal step in the configured outer tick, advance
+   `WorldTime` by one minute. Time-dependent cell forcing uses this advanced
+   timestamp. Increment `TickCount` once after all internal steps complete.
 2. Capture the cell state at the start of the cell phase.
 3. Derive each cell's next humidity from that same snapshot. Apply the water
    humidity source/sink and wall and border humidity resets as part of this
@@ -402,6 +407,8 @@ partially updated heat or humidity during the same tick.
   therefore lethal on the next tick unless the entity is already dead.
 - **Version 1 has no births.** Version 2 added the reproduction contract below;
   version 3 retains those reproduction rules and adds need-related mortality.
+  Version 4 retains those rules, staggers founding ages deterministically from
+  the run seed across 0-12 days, and records the configured outer-tick duration.
   Saves must match the current rules version exactly.
 - **Resource flows in rules version 3:** hunger and thirst are dimensionless
   stores bounded by [0, 1]. Each tick adds `Metabolism * HungerMultiplier`
@@ -528,14 +535,17 @@ boundary before adoption.
 
 ## Version 2 reproduction rules
 
-Version 1 remains birth-free. The rules below define active version 2 behavior.
+Version 1 remains birth-free. These rules were introduced in version 2 and
+remain active in version 4.
 
 - **Eligibility:** both parents must be living, mature Oinks, with hunger and
   thirst each at or below 0.5. Females that are pregnant or in post-birth
   cooldown are ineligible. Males have no cooldown, but may pair at most once per
   world day. Each female's attempt schedule remains age-relative.
-- **Attempt schedule:** each female's first attempt is at maturity; later
-  attempts occur every 24 simulated hours relative to that maturity time.
+- **Attempt schedule:** a female's first attempt occurs on the first model step
+  at or after maturity; later attempts occur once in each new adult-age-day
+  bucket. The last attempted adult-age day is saved so a staggered founding age
+  does not need to land on an exact day boundary.
 - **Pairing:** each eligible female chooses the nearest eligible, not-yet-paired
   male within a circular radius of 2 cells, inclusive. Equal distances break by
   ascending male ID. Females are considered in rotating stable-ID priority; if
@@ -570,16 +580,18 @@ Version 1 remains birth-free. The rules below define active version 2 behavior.
   not decide, age, or move until the next tick. Density includes all living
   Oinks, including newborns placed earlier in that reproduction phase.
 - **Saved state:** persist each entity's pregnancy due time, next birth/retry
-  time, cooldown end, last mating world-day, and wandering behavior's random
+  time, cooldown end, last conception-attempt age-day, last mating world-day,
+  and wandering behavior's random
   threshold. Persist run-level conception, birth, deferred placement, and
   pregnancy-loss counters, as well as daily female readiness and mate-
   availability diagnostics. Newborn IDs are the next stable collection IDs and
   their random streams are derived from run seed plus ID. Reconstruct saved
   entities in ID order so births survive load.
-- **Version boundary:** the reproduction algorithm was introduced in rules
-  version 2 and remains unchanged in version 3. Version 3 adds deterministic
-  full-need mortality; it rejects saves from other rules versions rather than
-  continuing them silently.
+- **Version boundary:** the reproduction contract was introduced in rules
+  version 2. Version 3 added deterministic full-need mortality. Version 4
+  staggers founding ages and persists each female's last conception-attempt
+  age-day; it rejects saves from other rules versions rather than continuing
+  them silently.
 
 ## Population outcome measurements
 
@@ -619,4 +631,4 @@ rules.
 
 The probability curve, density rule, eligibility, timing, pairing, placement,
 event counters, and save/load fields above are the immutable reproduction
-contract introduced in version 2 and retained by version 3.
+contract introduced in version 2 and retained by versions 3 and 4.

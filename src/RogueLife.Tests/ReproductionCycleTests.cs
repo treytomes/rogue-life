@@ -134,6 +134,26 @@ public sealed class ReproductionCycleTests
         Assert.True(ReproductionRules.DensityMultiplier(8) > 0.0);
     }
 
+    [Fact]
+    public void StaggeredAdultAgeStillGetsAtMostOneConceptionCheckPerAgeDay()
+    {
+        WorldSimulation simulation = CreateSimulation(withBirthFloor: true);
+        OinkEntity female = AddOink(simulation, Gender.Female, MotherX, MotherY, ageDays: 7.25);
+        AddOink(simulation, Gender.Male, MotherX + 1, MotherY, ageDays: 7.25);
+        female.Random = new ConstantRandom(0);
+
+        simulation.ResolveReproduction(simulation.Entities.ToArray());
+        simulation.ResolveReproduction(simulation.Entities.ToArray());
+
+        Assert.Equal(1, simulation.ReproductionEvents.FemaleDailyChecks);
+        Assert.Equal(4, female.LastConceptionAttemptAgeDay);
+        female.Random = WorldSimulation.CreateEntityRandom(simulation.RunSeed, female.Id);
+        EntitySavedState saved = female.CaptureSavedState();
+        female.RestoreSavedState(saved);
+        simulation.ResolveReproduction(simulation.Entities.ToArray());
+        Assert.Equal(1, simulation.ReproductionEvents.FemaleDailyChecks);
+    }
+
     private static WorldSimulation CreateSimulation(bool withBirthFloor)
     {
         return new WorldSimulation(

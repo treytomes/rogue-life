@@ -23,7 +23,7 @@ internal static class SimulationStateHasher
             writer.Write(settings.Ticks);
             writer.Write(simulation.Cells.Width);
             writer.Write(simulation.Cells.Height);
-            writer.Write(TimeSpan.TicksPerMinute);
+            writer.Write(simulation.TickDuration.Ticks);
             writer.Write(simulation.TickCount);
             writer.Write(simulation.WorldTime.Ticks);
             writer.Write(simulation.ReproductionEvents.ConceptionAttempts);
@@ -75,6 +75,7 @@ internal static class SimulationStateHasher
                 writer.Write(saved.PregnancyDueWorldTimeTicks);
                 writer.Write(saved.NextBirthAttemptWorldTimeTicks);
                 writer.Write(saved.ReproductionCooldownUntilWorldTimeTicks);
+                writer.Write(saved.LastConceptionAttemptAgeDay);
                 writer.Write(saved.LastMatingWorldDay);
                 writer.Write(BitConverter.SingleToInt32Bits(saved.WanderChangeDirectionChance));
                 Write(writer, saved.RandomState);
