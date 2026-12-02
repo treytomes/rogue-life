@@ -161,12 +161,15 @@ explain why it changed.
 - [x] Add an automated simulation-level test project, independent of Avalonia,
   covering version 2 reproduction, mate attraction, and birth placement. The
   xUnit project in `src/RogueLife.Tests` runs with `dotnet test RogueLife.sln`.
-- [ ] Extend the automated tests past reproduction to cell-rule invariants, edge
-  neighborhoods, movement, lifecycle transitions, and seeded replay.
+- [x] Extend the automated tests past reproduction to cell-rule invariants, edge
+  neighborhoods, movement, lifecycle transitions, and seeded replay. Added
+  deterministic xUnit coverage for bounded cell state, clipped edge averages,
+  terrain-blocked movement, old-age death, and identical same-seed saved states.
 - [x] Create small deterministic scenarios for reproduction: a single floor cell,
   a world with no floor to defer placement, and fixed random streams.
-- [ ] Add deterministic scenarios for isolated algae patches, water beside dry
+- [x] Add deterministic scenarios for isolated algae patches, water beside dry
   floor, organism beside food, and blocked corridors, with expected transitions.
+  Added focused xUnit scenarios with exact or bounded post-transition values.
 - [x] Extend the headless runner to accept a tick count, seed, and generator and
   to emit a machine-readable JSON result with a state hash.
 - [ ] Add scenario selection and explicit model-parameter overrides to the
