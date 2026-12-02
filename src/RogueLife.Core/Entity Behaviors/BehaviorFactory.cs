@@ -43,6 +43,16 @@ namespace RogueLife
         {
             return new DeathByOldAgeBehavior(entity, lifeSpan);
         }
+
+        public static EntityBehavior Dehydration(Entity entity)
+        {
+            return new EntityDehydrationBehavior(entity);
+        }
+
+        public static EntityBehavior Starvation(Entity entity)
+        {
+            return new EntityStarvationBehavior(entity);
+        }
     }
 }
 

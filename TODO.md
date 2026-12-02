@@ -139,8 +139,11 @@ explain why it changed.
 - [x] Implement version 2 reproduction with deterministic mating, probabilistic
   density regulation, gestation, cooldown, offspring placement, and saved event
   state. The immutable rules are specified in `MODEL_SPEC.md`.
-- [ ] Define hunger and thirst as resource flows: intake, metabolism, starvation
+- [x] Define hunger and thirst as resource flows: intake, metabolism, starvation
   thresholds, and the effect of consuming algae or water on the environment.
+  Rules version 3 makes full need lethal, withdraws consumed algae from floors,
+  and treats water cells as renewable, non-depleting drinking sources; see
+  `MODEL_SPEC.md`.
 - [x] Decide which organism traits are fixed and which vary or inherit, and define
   how traits affect survival and reproduction before adding learning or neural
   behavior. Current Oinks use fixed species parameters; offspring receive the

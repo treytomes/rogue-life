@@ -30,6 +30,8 @@ namespace RogueLife
             RangeOfSightMultiplier = 0.3f;
 
             Behaviors.Add(BehaviorFactory.Death(this, MaturityAge * 4));
+            Behaviors.Add(BehaviorFactory.Dehydration(this));
+            Behaviors.Add(BehaviorFactory.Starvation(this));
             // TODO: Oxygen
             Behaviors.Add(BehaviorFactory.Thirst(this));
             Behaviors.Add(BehaviorFactory.Hunger(this));

@@ -164,12 +164,12 @@ namespace RogueLife
         }
 
         /// <summary>
-        /// 0% = no hunger.  100% = starvation.
+        /// 0% = no hunger.  100% = lethal starvation threshold.
         /// </summary>
         public float Hunger { get; set; }
 
         /// <summary>
-        /// 0% = no thirst.  100% = dying of thirst.
+        /// 0% = no thirst.  100% = lethal dehydration threshold.
         /// </summary>
         public float Thirst { get; set; }
 

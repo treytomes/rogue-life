@@ -135,7 +135,7 @@ state, and emitting the saved-state format as part of the manifest.
   stable-ID order. Given a fixed seed the result is reproducible; the harness
   proves it with a replay hash check and a save/load continuation check.
 - `TickCount` starts at zero and increments once per call. Saved state carries
-  `WorldSettings.RulesVersion` (currently 2), and a save whose version does not
+  `WorldSettings.RulesVersion` (currently 3), and a save whose version does not
   match the running build is rejected rather than continued.
 
 ## Agreed tick schedule
@@ -386,11 +386,25 @@ partially updated heat or humidity during the same tick.
   probability never kills and certainty always kills. Since age increments
   after decisions, reaching an age boundary during a tick is observed by the
   mortality behavior on the following tick.
-- Hunger and thirst do not directly cause death in v1; old age is the only
-  mortality rule.
-- **Version 1 has no births.** The active implementation is version 2 and does
-  attach reproduction to Oinks, following the contract in the version 2 section
-  below; the headless harness runs version 2.
+- In rules version 3, dehydration and starvation are deterministic at full
+  need: thirst or hunger reaching 1.0 produces death at the next decision
+  phase. Old-age mortality is checked first, then dehydration, then starvation,
+  before resource-seeking behaviors. A need that reaches 1.0 during a tick is
+  therefore lethal on the next tick unless the entity is already dead.
+- **Version 1 has no births.** Version 2 added the reproduction contract below;
+  version 3 retains those reproduction rules and adds need-related mortality.
+  Saves must match the current rules version exactly.
+- **Resource flows in rules version 3:** hunger and thirst are dimensionless
+  stores bounded by [0, 1]. Each tick adds `Metabolism * HungerMultiplier`
+  hunger and `Metabolism * ThirstMultiplier` thirst, after actions; for Oinks
+  the increments are 0.0005 and 0.0001 per tick. Eating withdraws the actual
+  consumed algae from the floor, reducing hunger by 0.2 per algae unit (up to
+  0.1 hunger for the default 0.5-unit request). A partial algae patch gives
+  proportionally less intake. Drinking at a water-source cell reduces thirst
+  by up to 0.1. Water-source cells represent renewable, non-depleting bodies
+  of water, so drinking does not change cell state; humidity is an environmental
+  field and the fallback target does not itself provide drinkable water. At
+  hunger or thirst 1.0, resource seeking no longer precedes mortality.
 - Cohesion uses the circular sight-range snapshot, including the organism
   itself, to calculate the arithmetic mean position. If the center differs
   from the organism's position, it blends its current direction equally with
@@ -553,8 +567,10 @@ Version 1 remains birth-free. The rules below define active version 2 behavior.
   availability diagnostics. Newborn IDs are the next stable collection IDs and
   their random streams are derived from run seed plus ID. Reconstruct saved
   entities in ID order so births survive load.
-- **Version boundary:** this implementation uses rules version 2. A v2-only
-  build rejects v1 saves; it never continues them silently under v2 behavior.
+- **Version boundary:** the reproduction algorithm was introduced in rules
+  version 2 and remains unchanged in version 3. Version 3 adds deterministic
+  full-need mortality; it rejects saves from other rules versions rather than
+  continuing them silently.
 
 ## Population outcome measurements
 
@@ -579,5 +595,5 @@ attempt, but it does not alter eligibility, pairing, density, or probability
 rules.
 
 The probability curve, density rule, eligibility, timing, pairing, placement,
-event counters, and save/load fields above are part of the immutable version 2
-contract.
+event counters, and save/load fields above are the immutable reproduction
+contract introduced in version 2 and retained by version 3.
