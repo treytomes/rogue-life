@@ -60,6 +60,14 @@ internal static class HarnessHostBuilder
             throw new ArgumentOutOfRangeException(nameof(options), metricsIntervalTicks, "Metrics interval must be at least one tick.");
         }
 
+        int snapshotIntervalTicks = options.SnapshotIntervalTicks
+            ?? ParseInt(configuration["Harness:SnapshotIntervalTicks"], defaultValue: 1440, "Harness:SnapshotIntervalTicks");
+        if (snapshotIntervalTicks < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), snapshotIntervalTicks,
+                "Snapshot interval must be at least one tick.");
+        }
+
         if (ticks < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(options), ticks, "Ticks cannot be negative.");
@@ -130,10 +138,20 @@ internal static class HarnessHostBuilder
                 "World width and height must each be from 3 through 2048 cells.");
         }
 
+        string? snapshotDirectory = options.SnapshotDirectory;
+        if (string.IsNullOrWhiteSpace(snapshotDirectory))
+        {
+            snapshotDirectory = configuration["Harness:SnapshotDirectory"];
+        }
+        if (!string.IsNullOrWhiteSpace(snapshotDirectory))
+        {
+            snapshotDirectory = Path.GetFullPath(snapshotDirectory);
+        }
+
         string logLevel = options.LogLevel ?? configuration["Serilog:MinimumLevel"] ?? "Information";
         return new HarnessStartupSettings(ticks, seed, seedSource, generator, logLevel, configFile,
             options.VerifyReplay, options.VerifySaveLoad, options.MetricsPath, metricsIntervalTicks,
-            scenario, initialPopulation, worldWidth, worldHeight);
+            scenario, initialPopulation, worldWidth, worldHeight, snapshotDirectory, snapshotIntervalTicks);
     }
 
     internal static WorldGenerator CreateGenerator(HarnessStartupSettings settings) => settings.Generator switch

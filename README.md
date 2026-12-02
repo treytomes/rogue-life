@@ -93,14 +93,17 @@ Harness options:
 | `--width`, `--height` | World dimensions in cells (3-2048 each); override `Harness:WorldWidth` and `Harness:WorldHeight`. |
 | `--metrics-path` | Write JSON Lines population metrics to this file. |
 | `--metrics-interval-ticks` | Sampling interval, default 1440 (one simulated day). |
+| `--snapshot-directory` | Write saved-state checkpoints into this directory, including tick zero and the final tick. |
+| `--snapshot-interval-ticks` | Checkpoint interval, default 1440 ticks; also configurable as `Harness:SnapshotIntervalTicks`. |
 | `--verify-replay` | Rerun the same seeded scenario and fail unless the state hash matches. |
 | `--verify-save-load` | Save a mid-run checkpoint, reload it, and fail unless the continuation matches. |
 | `--config`, `-c` | Use a different `appsettings.yaml`. |
 | `--log-level` | Override the Serilog minimum level. |
 
-The harness prints a JSON run summary to stdout (seed, seed source, scenario,
-population setting and realized starting population, ticks, counts, algae
-biomass, state hash, and any verification results) and logs to
+The harness prints a JSON run manifest to stdout with the source revision and
+working-tree status, rules and model parameters, initial/final hashes, seed,
+scenario, population setting and realized starting population, dimensions,
+ticks, counts, algae biomass, and verification results. It logs to
 stderr plus the rolling file under `logs/`. Metrics and log output are local
 artifacts and are not committed.
 

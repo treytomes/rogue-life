@@ -13,7 +13,9 @@ internal sealed record HarnessOptions(
     string? Scenario,
     int? InitialPopulation,
     int? WorldWidth,
-    int? WorldHeight);
+    int? WorldHeight,
+    string? SnapshotDirectory,
+    int? SnapshotIntervalTicks);
 
 internal enum SeedSource
 {
@@ -37,5 +39,7 @@ internal sealed record HarnessStartupSettings(
     string Scenario,
     int? InitialPopulation,
     int WorldWidth,
-    int WorldHeight);
+    int WorldHeight,
+    string? SnapshotDirectory,
+    int SnapshotIntervalTicks);
 

@@ -1,0 +1,26 @@
+namespace RogueLife.Harness.Simulation;
+
+internal sealed record RunManifestParameters(
+    int TickDurationMinutes,
+    float MinimumTemperature,
+    float IdealTemperature,
+    float MaximumTemperature,
+    float OinkMetabolism,
+    float HungerMultiplier,
+    float ThirstMultiplier,
+    int MaturityAgeDays,
+    int OldAgeChecksBeginAfterDays,
+    int OldAgeMortalityCertainAtDays,
+    float LethalNeedThreshold,
+    float ReproductionMaximumNeed,
+    double MatingRadius,
+    double DensityRadius,
+    double PreferredDensity,
+    double StartingConceptionProbability,
+    double PeakConceptionProbability,
+    double PeakLifespanFraction,
+    double MaximumLifespanDays,
+    int GestationDays,
+    int PostBirthCooldownDays,
+    double PlacementRadius,
+    bool WaterSourcesDeplete);

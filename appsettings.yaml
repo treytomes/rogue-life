@@ -28,3 +28,5 @@ Harness:
   WorldHeight: 256
   # Population metrics are opt-in via --metrics-path; default snapshots are daily.
   MetricsIntervalTicks: 1440
+  # Saved-state snapshots are opt-in via --snapshot-directory.
+  SnapshotIntervalTicks: 1440

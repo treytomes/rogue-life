@@ -113,12 +113,14 @@ Record these values with every experiment result:
 - random seed and PRNG algorithm/version;
 - requested and completed tick counts, plus initial and final state hashes.
 
-This is the minimum proposed manifest. The headless runner's JSON summary
-currently records the rules version, generator, seed and seed source, requested
-and completed ticks, world time, cell and entity counts, algae biomass, final
-state hash, and optional replay/save-load verification results. Still open:
-recording the source revision and full parameter values, hashing the initial
-state, and emitting the saved-state format as part of the manifest.
+The headless runner's JSON manifest records the rules version, generator and
+population scenario, fixed and realized initial population, world dimensions,
+source revision and working-tree status, PRNG, fixed model parameters, seed and
+seed source, requested and completed ticks, initial and final state hashes,
+cell/entity and population metrics, and optional replay/save-load results.
+Optional periodic saved-state snapshots can be written at tick zero, each
+configured interval, and the final tick. Snapshot files use the versioned
+saved-state format described below.
 
 ## World and clocks as currently implemented
 

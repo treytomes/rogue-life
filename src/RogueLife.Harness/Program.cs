@@ -62,6 +62,14 @@ internal static class Program
         {
             Description = "World height in cells (3-2048). Overrides Harness:WorldHeight.",
         };
+        Option<string?> snapshotDirectoryOption = new("--snapshot-directory")
+        {
+            Description = "Write periodic saved-state snapshots into this directory.",
+        };
+        Option<int?> snapshotIntervalOption = new("--snapshot-interval-ticks")
+        {
+            Description = "Ticks between saved-state snapshots; defaults to one simulated day.",
+        };
 
         RootCommand root = new("Headless RogueLife simulation runner.")
         {
@@ -78,6 +86,8 @@ internal static class Program
             initialPopulationOption,
             worldWidthOption,
             worldHeightOption,
+            snapshotDirectoryOption,
+            snapshotIntervalOption,
         };
 
         root.SetAction(parseResult =>
@@ -95,7 +105,9 @@ internal static class Program
                 parseResult.GetValue(scenarioOption),
                 parseResult.GetValue(initialPopulationOption),
                 parseResult.GetValue(worldWidthOption),
-                parseResult.GetValue(worldHeightOption));
+                parseResult.GetValue(worldHeightOption),
+                parseResult.GetValue(snapshotDirectoryOption),
+                parseResult.GetValue(snapshotIntervalOption));
 
             using IHost host = HarnessHostBuilder.Build(options);
             host.Start();

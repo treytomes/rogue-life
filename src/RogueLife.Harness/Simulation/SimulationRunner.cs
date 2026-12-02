@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Diagnostics;
 
 namespace RogueLife.Harness.Simulation;
 
@@ -32,12 +33,19 @@ internal sealed class SimulationRunner(
             settings.SeedSource,
             settings.Ticks);
 
+        string initialStateHash = SimulationStateHasher.Compute(simulation, settings);
+
         using StreamWriter? metricsWriter = OpenMetricsWriter();
+        string? snapshotDirectory = OpenSnapshotDirectory();
         CollectTickDiagnostics();
         RecordExtinctionIfNeeded();
         if (metricsWriter != null)
         {
             WriteMetrics(metricsWriter);
+        }
+        if (snapshotDirectory != null)
+        {
+            WriteSnapshot(snapshotDirectory);
         }
 
         for (int i = 0; i < settings.Ticks; i++)
@@ -49,6 +57,11 @@ internal sealed class SimulationRunner(
                 && (simulation.TickCount % settings.MetricsIntervalTicks == 0 || i == settings.Ticks - 1))
             {
                 WriteMetrics(metricsWriter);
+            }
+            if (snapshotDirectory != null
+                && (simulation.TickCount % settings.SnapshotIntervalTicks == 0 || i == settings.Ticks - 1))
+            {
+                WriteSnapshot(snapshotDirectory);
             }
         }
         metricsWriter?.Flush();
@@ -101,7 +114,7 @@ internal sealed class SimulationRunner(
             }
         }
 
-        RunSummary summary = CreateSummary(stateHash, replayMatched, saveLoadMatched);
+        RunSummary summary = CreateSummary(initialStateHash, stateHash, replayMatched, saveLoadMatched);
         Console.Out.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
         logger.LogInformation("Headless simulation completed after {Ticks} ticks", simulation.TickCount);
         return 0;
@@ -124,6 +137,26 @@ internal sealed class SimulationRunner(
         logger.LogInformation("Writing population metrics to {MetricsPath} every {MetricsIntervalTicks} ticks",
             path, settings.MetricsIntervalTicks);
         return new StreamWriter(path, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+    }
+
+    private string? OpenSnapshotDirectory()
+    {
+        if (settings.SnapshotDirectory is not string directory)
+        {
+            return null;
+        }
+
+        Directory.CreateDirectory(directory);
+        logger.LogInformation("Writing saved-state snapshots to {SnapshotDirectory} every {SnapshotIntervalTicks} ticks",
+            directory, settings.SnapshotIntervalTicks);
+        return directory;
+    }
+
+    private void WriteSnapshot(string directory)
+    {
+        string path = Path.Combine(directory, $"tick-{simulation.TickCount:D12}.dlsave.json");
+        SimulationStateFile.SaveAsync(path, simulation.CaptureState(settings.Generator))
+            .GetAwaiter().GetResult();
     }
 
     private void WriteMetrics(StreamWriter writer)
@@ -249,7 +282,11 @@ internal sealed class SimulationRunner(
         return (overcrowdedOinks, maximumLocalDensity);
     }
 
-    private RunSummary CreateSummary(string stateHash, bool? replayMatched, bool? saveLoadMatched)
+    private RunSummary CreateSummary(
+        string initialStateHash,
+        string stateHash,
+        bool? replayMatched,
+        bool? saveLoadMatched)
     {
         int cellCount = 0;
         int floorCellCount = 0;
@@ -307,6 +344,7 @@ internal sealed class SimulationRunner(
         int deadEntityCount = entityCount - livingEntityCount;
         (int overcrowdedOinks, int maximumLocalDensity) = GetDensityMetrics(
             entities.OfType<OinkEntity>().Where(oink => !oink.IsDead).ToArray());
+        (string? revision, bool? workingTreeDirty) = GetGitMetadata();
         return new RunSummary(
             WorldSettings.RulesVersion,
             settings.Generator,
@@ -315,6 +353,13 @@ internal sealed class SimulationRunner(
             _initialPopulation,
             settings.WorldWidth,
             settings.WorldHeight,
+            "PCG32",
+            revision,
+            workingTreeDirty,
+            CreateRunManifestParameters(),
+            initialStateHash,
+            settings.SnapshotDirectory,
+            settings.SnapshotDirectory is null ? null : settings.SnapshotIntervalTicks,
             settings.Seed,
             settings.SeedSource.ToString(),
             settings.Ticks,
@@ -347,6 +392,93 @@ internal sealed class SimulationRunner(
             firstTickPriorityIds,
             secondTickPriorityIds,
             simulation.ReproductionEvents);
+    }
+
+    private static RunManifestParameters CreateRunManifestParameters()
+    {
+        var oink = new OinkEntity(0, 0, new Pcg32Random(1), Gender.Female);
+        DeathByOldAgeBehavior oldAge = oink.Behaviors.OfType<DeathByOldAgeBehavior>().Single();
+        return new RunManifestParameters(
+            1,
+            WorldSettings.MinimumTemperature,
+            WorldSettings.IdealTemperature,
+            WorldSettings.MaximumTemperature,
+            oink.Metabolism,
+            oink.HungerMultiplier,
+            oink.ThirstMultiplier,
+            (int)oink.MaturityAge.TotalDays,
+            (int)oldAge.MaxLifeSpan.TotalDays,
+            (int)(oldAge.MaxLifeSpan.TotalDays * 2),
+            NeedRules.LethalNeedThreshold,
+            ReproductionRules.MaximumNeed,
+            ReproductionRules.MatingRadius,
+            ReproductionRules.DensityRadius,
+            ReproductionRules.PreferredDensity,
+            ReproductionRules.StartingConceptionProbability,
+            ReproductionRules.PeakConceptionProbability,
+            ReproductionRules.PeakLifespanFraction,
+            ReproductionRules.MaximumLifespanDays,
+            (int)ReproductionRules.Gestation.TotalDays,
+            (int)ReproductionRules.PostBirthCooldown.TotalDays,
+            ReproductionRules.PlacementRadius,
+            WaterSourcesDeplete: false);
+    }
+
+    private static (string? Revision, bool? WorkingTreeDirty) GetGitMetadata()
+    {
+        string? repositoryRoot = FindRepositoryRoot();
+        if (repositoryRoot is null)
+        {
+            return (null, null);
+        }
+
+        try
+        {
+            string? revision = RunGit(repositoryRoot, "rev-parse", "HEAD");
+            string? status = RunGit(repositoryRoot, "status", "--porcelain");
+            return revision is null || status is null
+                ? (null, null)
+                : (revision, status.Length > 0);
+        }
+        catch (Exception)
+        {
+            return (null, null);
+        }
+    }
+
+    private static string? FindRepositoryRoot()
+    {
+        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        {
+            string gitPath = Path.Combine(directory.FullName, ".git");
+            if (Directory.Exists(gitPath) || File.Exists(gitPath))
+            {
+                return directory.FullName;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? RunGit(string workingDirectory, params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (string argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start git.");
+        string output = process.StandardOutput.ReadToEnd().Trim();
+        process.WaitForExit();
+        return process.ExitCode == 0 ? output : null;
     }
 }
 

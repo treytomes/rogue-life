@@ -187,8 +187,10 @@ explain why it changed.
   distributions, deaths by cause, resource intake, and extinction time. Metrics
   include histograms and summary statistics for cell distributions and track
   cumulative intake and death cause across samples.
-- [ ] Add periodic saved-state snapshots and include the code revision and full
-  parameter values in the run manifest.
+- [x] Add periodic saved-state snapshots and include the code revision and full
+  parameter values in the run manifest. The summary records source revision and
+  dirty state, initial/final hashes, PRNG, population settings, dimensions,
+  biology and reproduction parameters, and snapshot path/interval.
 - [ ] Compare repeated runs and parameter sweeps with summary statistics; clearly
   distinguish deterministic replay from intentionally stochastic ensembles.
 
